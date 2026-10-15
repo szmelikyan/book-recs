@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Reader data imports. Everything lands in data/reader/ and stays on this machine.
 //   node import.mjs goodreads <goodreads_library_export.csv>
-//   node import.mjs telegram <result.json>     Telegram Desktop export of the reader's own channel
+//   node import.mjs telegram <result.json> [--me "<имя в Telegram>"]   export of the reader's own channel,
+//                                              or of its discussion group (posts + the reader's comments)
 //   node import.mjs profile                    summary of everything imported, for the agent
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DATA, out, fail } from './lib/paths.mjs';
+import { parseExport } from './lib/telegram.mjs';
 
 const READER = path.join(DATA, 'reader');
 const today = () => new Date().toISOString().slice(0, 10);
@@ -56,17 +58,17 @@ async function goodreads(file) {
   return { books: books.length, read: books.filter((b) => b.shelf === 'read').length, rated: books.filter((b) => b.rating).length, saved };
 }
 
-const flatten = (t) => (Array.isArray(t) ? t.map((p) => (typeof p === 'string' ? p : p.text ?? '')).join('') : t ?? '');
-
-async function telegram(file) {
-  const exp = JSON.parse(await readFile(file, 'utf8'));
-  if (!Array.isArray(exp.messages)) fail('not a Telegram Desktop JSON export (no "messages")');
-  const posts = exp.messages
-    .filter((m) => m.type === 'message')
-    .map((m) => ({ id: m.id, date: m.date?.slice(0, 10), text: flatten(m.text).trim() }))
-    .filter((p) => p.text);
-  const saved = await save('channel.json', { source: 'telegram', channel: exp.name, imported: today(), posts });
-  return { channel: exp.name, posts: posts.length, saved };
+async function telegram(file, me) {
+  let parsed;
+  try {
+    parsed = parseExport(JSON.parse(await readFile(file, 'utf8')), { me });
+  } catch (e) {
+    fail(e.message);
+  }
+  const { kind, name, posts, dropped_comments } = parsed;
+  const saved = await save('channel.json', { source: 'telegram', kind, channel: name, imported: today(), posts });
+  const comments = posts.reduce((n, p) => n + (p.comments?.length ?? 0), 0);
+  return { kind, channel: name, posts: posts.length, own_comments: comments, other_comments_dropped: dropped_comments, saved };
 }
 
 async function profile() {
@@ -98,10 +100,13 @@ async function profile() {
   return summary;
 }
 
-const [cmd, arg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const meAt = args.indexOf('--me');
+const me = meAt >= 0 ? args.splice(meAt, 2)[1] : undefined;
+const [cmd, arg] = args;
 switch (cmd) {
   case 'goodreads': out(await goodreads(arg ?? fail('give the CSV path'))); break;
-  case 'telegram': out(await telegram(arg ?? fail('give the result.json path'))); break;
+  case 'telegram': out(await telegram(arg ?? fail('give the result.json path'), me)); break;
   case 'profile': out(await profile()); break;
   default: fail('usage: node import.mjs goodreads <csv> | telegram <result.json> | profile');
 }

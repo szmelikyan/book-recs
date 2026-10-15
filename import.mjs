@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// Reader data imports. Everything lands in data/reader/ and stays on this machine.
+//   node import.mjs goodreads <goodreads_library_export.csv>
+//   node import.mjs telegram <result.json>     Telegram Desktop export of the reader's own channel
+//   node import.mjs profile                    summary of everything imported, for the agent
+import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { DATA, out, fail } from './lib/paths.mjs';
+
+const READER = path.join(DATA, 'reader');
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function save(name, value) {
+  await mkdir(READER, { recursive: true });
+  const file = path.join(READER, name);
+  await writeFile(file, JSON.stringify(value, null, 2));
+  return path.relative(process.cwd(), file);
+}
+
+// RFC 4180 CSV: quoted fields, doubled quotes, newlines inside quotes.
+function parseCsv(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  const [header, ...body] = rows;
+  return body.filter((r) => r.length > 1).map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ''])));
+}
+
+async function goodreads(file) {
+  const rows = parseCsv(await readFile(file, 'utf8'));
+  if (!rows.length || !('Exclusive Shelf' in rows[0])) fail('not a Goodreads library export (no "Exclusive Shelf" column)');
+  const isbn = (s) => s.replace(/[="]/g, '') || null;
+  const books = rows.map((r) => ({
+    title: r.Title, author: r.Author, isbn13: isbn(r.ISBN13), isbn: isbn(r.ISBN),
+    rating: Number(r['My Rating']) || null, // 0 = not rated
+    shelf: r['Exclusive Shelf'], // read | currently-reading | to-read
+    shelves: r.Bookshelves ? r.Bookshelves.split(',').map((s) => s.trim()) : [],
+    year: Number(r['Original Publication Year'] || r['Year Published']) || null,
+    date_read: r['Date Read'] || null,
+    review: r['My Review'] || null,
+  }));
+  const saved = await save('goodreads.json', { source: 'goodreads', imported: today(), books });
+  return { books: books.length, read: books.filter((b) => b.shelf === 'read').length, rated: books.filter((b) => b.rating).length, saved };
+}
+
+const flatten = (t) => (Array.isArray(t) ? t.map((p) => (typeof p === 'string' ? p : p.text ?? '')).join('') : t ?? '');
+
+async function telegram(file) {
+  const exp = JSON.parse(await readFile(file, 'utf8'));
+  if (!Array.isArray(exp.messages)) fail('not a Telegram Desktop JSON export (no "messages")');
+  const posts = exp.messages
+    .filter((m) => m.type === 'message')
+    .map((m) => ({ id: m.id, date: m.date?.slice(0, 10), text: flatten(m.text).trim() }))
+    .filter((p) => p.text);
+  const saved = await save('channel.json', { source: 'telegram', channel: exp.name, imported: today(), posts });
+  return { channel: exp.name, posts: posts.length, saved };
+}
+
+async function profile() {
+  const files = (await readdir(READER).catch(() => [])).filter((f) => f.endsWith('.json'));
+  const summary = { files };
+  for (const f of files) {
+    const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
+    if (d.source === 'goodreads') {
+      const read = d.books.filter((b) => b.shelf === 'read');
+      summary.goodreads = {
+        imported: d.imported,
+        read: read.map((b) => `${b.title} — ${b.author}${b.rating ? ` [${b.rating}/5]` : ''}`),
+        loved: read.filter((b) => b.rating >= 5).map((b) => b.title),
+        disliked: read.filter((b) => b.rating && b.rating <= 2).map((b) => b.title),
+        to_read: d.books.filter((b) => b.shelf === 'to-read').map((b) => `${b.title} — ${b.author}`),
+        reviews: d.books.filter((b) => b.review).length,
+      };
+    } else if (d.source === 'fantlab') {
+      summary.fantlab = {
+        imported: d.imported,
+        marked: d.marks.map((m) => `${m.title_ru}${m.title_orig ? ` (${m.title_orig})` : ''} — ${m.author} [${m.mark}/10]`),
+        loved: d.marks.filter((m) => m.mark >= 9).map((m) => m.title_ru),
+        disliked: d.marks.filter((m) => m.mark <= 4).map((m) => m.title_ru),
+      };
+    } else if (d.source === 'telegram') {
+      summary.channel = { name: d.channel, imported: d.imported, posts: d.posts.length, file: `data/reader/${f}` };
+    }
+  }
+  return summary;
+}
+
+const [cmd, arg] = process.argv.slice(2);
+switch (cmd) {
+  case 'goodreads': out(await goodreads(arg ?? fail('give the CSV path'))); break;
+  case 'telegram': out(await telegram(arg ?? fail('give the result.json path'))); break;
+  case 'profile': out(await profile()); break;
+  default: fail('usage: node import.mjs goodreads <csv> | telegram <result.json> | profile');
+}

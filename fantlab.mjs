@@ -3,11 +3,11 @@
 //
 //   node fantlab.mjs search "<title>"        works matching the title
 //   node fantlab.mjs work <work_id>          original language, Russian editions with year and publisher
-//   node fantlab.mjs user <login | user_id>  saves the reader's marks to data/reader/fantlab.json
+//   node fantlab.mjs user <login | user_id> [--reader <name>]  saves the reader's marks to data/readers/<name>/fantlab.json
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { get } from './lib/http.mjs';
-import { DATA, out, fail } from './lib/paths.mjs';
+import { out, fail, takeReader } from './lib/paths.mjs';
 
 const API = 'https://api.fantlab.ru';
 const CACHE_DAYS = 7;
@@ -81,13 +81,15 @@ async function user(loginOrId) {
     })));
     if (items.length < 200) break;
   }
-  const file = path.join(DATA, 'reader', 'fantlab.json');
+  const file = path.join(reader.dir, 'fantlab.json');
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, JSON.stringify({ source: 'fantlab', user_id: id, imported: new Date().toISOString().slice(0, 10), marks }, null, 2));
   return { user_id: id, marks: marks.length, saved: path.relative(process.cwd(), file) };
 }
 
-const [cmd, ...args] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const reader = takeReader(argv);
+const [cmd, ...args] = argv;
 const arg = args.join(' ');
 if (!arg) fail('usage: node fantlab.mjs search <title> | work <id> | user <login|id>');
 switch (cmd) {

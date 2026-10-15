@@ -12237,6 +12237,105 @@
         "checked": "2026-10-15"
       },
       "updated": "2026-10-15"
+    },
+    "never-let-me-go": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2026,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Never Let Me Go",
+      "titles": {
+        "ru": "Не отпускай меня",
+        "en": "Never Let Me Go"
+      },
+      "author": "Кадзуо Исигуро",
+      "orig_lang": "en",
+      "fantlab_work_id": 38434,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: треугольник Кэти, Томми и Рут"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главные герои — Кэти (ж) и Томми (м)"
+      },
+      "updated": "2026-10-15"
+    },
+    "gone-girl": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2017,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Gone Girl",
+      "titles": {
+        "ru": "Исчезнувшая",
+        "en": "Gone Girl"
+      },
+      "author": "Гиллиан Флинн",
+      "orig_lang": "en",
+      "fantlab_work_id": 431802,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: история брака Ника и Эми"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Ник (м) и Эми (ж)"
+      },
+      "updated": "2026-10-15"
+    },
+    "liaisons-dangereuses": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2025,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Les Liaisons dangereuses",
+      "titles": {
+        "ru": "Опасные связи",
+        "en": "Dangerous Liaisons"
+      },
+      "author": "Шодерло де Лакло",
+      "orig_lang": "fr",
+      "fantlab_work_id": 270446,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: интриги Мертей и Вальмона с Турвель, Сесиль и Дансени"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "маркиза де Мертей (ж) и виконт де Вальмон (м)"
+      },
+      "updated": "2026-10-15"
     }
   }
 }

@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// Reader data imports. Everything lands in data/reader/ and stays on this machine.
+// Reader data imports, kept on this machine: data/reader/ for the default reader,
+// data/readers/<name>/ for anyone else.
+// Every command takes --reader <name> (default: "default").
+//   node import.mjs readers                    the reader profiles that exist
 //   node import.mjs goodreads <goodreads_library_export.csv>
 //   node import.mjs telegram <result.json> [--me "<имя в Telegram>"]   export of the reader's own channel,
 //                                              or of its discussion group (posts + the reader's comments)
 //   node import.mjs profile                    summary of everything imported, for the agent
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { DATA, out, fail } from './lib/paths.mjs';
+import { DATA, out, fail, takeReader } from './lib/paths.mjs';
 import { parseExport } from './lib/telegram.mjs';
 
-const READER = path.join(DATA, 'reader');
+const args = process.argv.slice(2);
+const { name: readerName, dir: READER } = takeReader(args);
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function save(name, value) {
@@ -74,7 +78,7 @@ async function telegram(file, me) {
 async function profile() {
   const all = await readdir(READER).catch(() => []);
   const files = all.filter((f) => f.endsWith('.json'));
-  const summary = { files };
+  const summary = { reader: readerName, dir: path.relative(process.cwd(), READER), notes_file: path.relative(process.cwd(), path.join(READER, 'notes.md')), files };
   // notes.md: what the agent learned in earlier sessions (likes, dislikes, already read).
   if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
   for (const f of files) {
@@ -97,19 +101,19 @@ async function profile() {
         disliked: d.marks.filter((m) => m.mark <= 4).map((m) => m.title_ru),
       };
     } else if (d.source === 'telegram') {
-      summary.channel = { name: d.channel, imported: d.imported, posts: d.posts.length, file: `data/reader/${f}` };
+      summary.channel = { name: d.channel, imported: d.imported, posts: d.posts.length, file: path.relative(process.cwd(), path.join(READER, f)) };
     }
   }
   return summary;
 }
 
-const args = process.argv.slice(2);
 const meAt = args.indexOf('--me');
 const me = meAt >= 0 ? args.splice(meAt, 2)[1] : undefined;
 const [cmd, arg] = args;
 switch (cmd) {
+  case 'readers': out(['default', ...(await readdir(path.join(DATA, 'readers')).catch(() => []))]); break;
   case 'goodreads': out(await goodreads(arg ?? fail('give the CSV path'))); break;
   case 'telegram': out(await telegram(arg ?? fail('give the result.json path'), me)); break;
   case 'profile': out(await profile()); break;
-  default: fail('usage: node import.mjs goodreads <csv> | telegram <result.json> | profile');
+  default: fail('usage: node import.mjs [--reader <name>] readers | goodreads <csv> | telegram <result.json> | profile');
 }

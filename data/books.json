@@ -12336,6 +12336,275 @@
         "reason": "маркиза де Мертей (ж) и виконт де Вальмон (м)"
       },
       "updated": "2026-10-15"
+    },
+    "earth-is-online": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Кислород, РОСМЭН",
+          "year": 2026,
+          "years": "2025–2026",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "地球上线",
+      "titles": {
+        "ru": "Земля онлайн",
+        "en": "The Earth is Online"
+      },
+      "author": "Мо Чэньхуань",
+      "orig_lang": "zh",
+      "fantlab_work_id": 2128838,
+      "lgbt": {
+        "value": true,
+        "reason": "роман из раздела даньмэй: в тексте развивается любовная линия Тан Мо и Фу Вэньдо"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Тан Мо и Фу Вэньдо"
+      },
+      "updated": "2026-10-15"
+    },
+    "you-fei": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "in_progress",
+          "publisher": "XL Media",
+          "year": 2026,
+          "years": "2026",
+          "source_type": "fantlab",
+          "evidence": "на ФантЛабе 3 тома; в оригинале 4 тома"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "有匪",
+      "titles": {
+        "ru": "Легенда о Фэй",
+        "en": "Legend of Fei"
+      },
+      "author": "Priest",
+      "orig_lang": "zh",
+      "fantlab_work_id": 1769292,
+      "lgbt": {
+        "value": false,
+        "reason": "центральная пара Чжоу Фэй и Се Юнь — разного пола; ЛГБТ+-линий в тексте нет"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Чжоу Фэй (ж) и Се Юнь (м)"
+      },
+      "updated": "2026-10-15"
+    },
+    "vedmin-vek": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2026,
+          "source_type": "fantlab",
+          "evidence": "оригинал на русском"
+        }
+      ],
+      "added": "2026-10-15",
+      "titles": {
+        "ru": "Ведьмин век"
+      },
+      "author": "Марина и Сергей Дяченко",
+      "orig_lang": "ru",
+      "fantlab_work_id": 1046,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Ивга, Назар и Клавдий Старж"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Ивга (ж) и Клавдий Старж (м)"
+      },
+      "updated": "2026-10-15"
+    },
+    "end-of-eternity": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2021,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "The End of Eternity",
+      "titles": {
+        "ru": "Конец Вечности",
+        "en": "The End of Eternity"
+      },
+      "author": "Айзек Азимов",
+      "orig_lang": "en",
+      "fantlab_work_id": 656,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Эндрю Харлан и Нойс Ламбент"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Харлан (м) и Нойс (ж)"
+      },
+      "updated": "2026-10-15"
+    },
+    "solaris": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ, Neoclassic",
+          "year": 2024,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Solaris",
+      "titles": {
+        "ru": "Солярис",
+        "en": "Solaris"
+      },
+      "author": "Станислав Лем",
+      "orig_lang": "pl",
+      "fantlab_work_id": 3104,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Кельвин и Хари"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Кельвин (м) и Хари (ж)"
+      },
+      "updated": "2026-10-15"
+    },
+    "dark-matter-crouch": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2019,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Dark Matter",
+      "titles": {
+        "ru": "Тёмная материя",
+        "en": "Dark Matter"
+      },
+      "author": "Блейк Крауч",
+      "orig_lang": "en",
+      "fantlab_work_id": 791417,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Джейсон и Даниэла"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Джейсон (м) и Даниэла (ж)"
+      },
+      "updated": "2026-10-15"
+    },
+    "recursion-crouch": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2023,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "Recursion",
+      "titles": {
+        "ru": "Возвращение",
+        "en": "Recursion"
+      },
+      "author": "Блейк Крауч",
+      "orig_lang": "en",
+      "fantlab_work_id": 1143527,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Барри Саттон и Хелена Смит"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "Барри (м) и Хелена (ж)"
+      },
+      "updated": "2026-10-15"
+    },
+    "qi-ye": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "chapters": {
+            "done": 78,
+            "total": 78
+          },
+          "source_type": "web",
+          "evidence": "фандомная вики Priest (ru) указывает, что фанатский перевод завершён; 78 глав"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "七爷",
+      "titles": {
+        "ru": "Седьмой лорд",
+        "en": "Lord Seventh"
+      },
+      "author": "Priest",
+      "orig_lang": "zh",
+      "fantlab_work_id": 1852184,
+      "lgbt": {
+        "value": true,
+        "reason": "в тексте любовная линия Цзин Ци (Цзин Бэйюаня) и Хэлянь И"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Цзин Ци и Хэлянь И"
+      },
+      "updated": "2026-10-15"
     }
   }
 }

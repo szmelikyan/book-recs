@@ -31,6 +31,7 @@ BOOK_RECS_READER=Аня claude
 | `intake.mjs` | пакетная запись переводов списком |
 | `fantlab.mjs`, `openlibrary.mjs`, `googlebooks.mjs`, `ao3.mjs` | внешние источники |
 | `import.mjs` | данные читателя (Goodreads, свой Telegram-канал) → `data/reader/` |
+| `reader.mjs` | отвергнутые книги читателя и фильтр перед каждой подборкой |
 | `modes/*.md` | сценарии агента: подбор, приём переводов, импорт |
 
 ## Тесты

@@ -83,7 +83,9 @@ async function profile() {
   if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
   for (const f of files) {
     const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
-    if (d.source === 'goodreads') {
+    if (f === 'rejected.json') {
+      summary.rejected = d.books.map((r) => `${r.title} — ${r.reason === 'read' ? 'прочитано' : 'не хочет'}${r.note ? `: ${r.note}` : ''}`);
+    } else if (d.source === 'goodreads') {
       const read = d.books.filter((b) => b.shelf === 'read');
       summary.goodreads = {
         imported: d.imported,

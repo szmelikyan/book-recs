@@ -72,8 +72,11 @@ async function telegram(file, me) {
 }
 
 async function profile() {
-  const files = (await readdir(READER).catch(() => [])).filter((f) => f.endsWith('.json'));
+  const all = await readdir(READER).catch(() => []);
+  const files = all.filter((f) => f.endsWith('.json'));
   const summary = { files };
+  // notes.md: what the agent learned in earlier sessions (likes, dislikes, already read).
+  if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
   for (const f of files) {
     const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
     if (d.source === 'goodreads') {

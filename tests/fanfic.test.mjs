@@ -196,3 +196,18 @@ test('settings: first use asks, then each answer is stored for this reader only'
   assert.deepEqual(s.by_fandom.ORV, { allow: ['Explicit'], relationships: ['Kim Dokja/Yoo Joonghyuk'], scan: { ratings: ['General Audiences', 'Teen And Up Audiences'] } });
   assert.equal(run('settings').onboarded, false, 'the default reader is untouched');
 });
+
+test('fandom settings match AO3 tags with diacritics; uncategorised fics are not dropped by category', () => {
+  const t = effectiveTags({ by_fandom: { 'Tian Guan Ci Fu': { prefer: ['Hurt/Comfort'] } } }, ['天官赐福 - 墨香铜臭 | Tiān Guān Cì Fú - Mòxiāng Tóngxiù']);
+  assert.deepEqual(t.prefer, ['Hurt/Comfort']);
+  const [fic] = parseAo3(ao3Work({ id: 1, title: 'x', category: 'No category' }), now);
+  assert.equal(matchTags(fic, { categories: ['M/M'] }).category_ok, true);
+});
+
+test('"=tag" excludes only that exact tag', () => {
+  const [fic] = parseAo3(ao3Work({ id: 1, title: 'x' }).replace('Found Family', 'slightly OOC'), now);
+  assert.deepEqual(matchTags(fic, { exclude: ['=OOC'] }).excluded_by, []);
+  assert.deepEqual(matchTags(fic, { exclude: ['OOC'] }).excluded_by, ['OOC']);
+  const [direct] = parseAo3(ao3Work({ id: 2, title: 'y' }).replace('Found Family', 'OOC'), now);
+  assert.deepEqual(matchTags(direct, { exclude: ['=OOC'] }).excluded_by, ['=OOC']);
+});

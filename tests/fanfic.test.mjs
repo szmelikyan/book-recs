@@ -211,3 +211,9 @@ test('"=tag" excludes only that exact tag', () => {
   const [direct] = parseAo3(ao3Work({ id: 2, title: 'y' }).replace('Found Family', 'OOC'), now);
   assert.deepEqual(matchTags(direct, { exclude: ['=OOC'] }).excluded_by, ['=OOC']);
 });
+
+test('with_gen: the fandom answer wins over the general one', () => {
+  const s = { with_gen: true, by_fandom: { ORV: { relationships: ['A/B'], with_gen: false }, TGCF: { relationships: ['C/D'] } } };
+  assert.equal(effectiveTags(s, ['ORV']).with_gen, false);
+  assert.equal(effectiveTags(s, ['TGCF']).with_gen, true);
+});

@@ -12,6 +12,7 @@
 //   node fanfic.mjs set pages|min_words|max_words <N> [--fandom "<fandom>"]               scan defaults ("" clears; pages all = every page)
 //   node fanfic.mjs set ratings "General Audiences,Teen And Up Audiences,..." [--fandom "<fandom>"]
 //   node fanfic.mjs set status full|in_progress|any [--fandom "<fandom>"]             finished, being written, or both
+//   node fanfic.mjs set with_gen yes|no [--fandom "<fandom>"]                             with pairings set: gen fics too
 //   node fanfic.mjs set ao3_tag|at_tag "<exact tag>" --fandom "<fandom>"                 where the fandom lives on each site
 //   node fanfic.mjs fandom add|remove "<fandom>"
 //   node fanfic.mjs tags exclude|require|prefer|allow|remove "<tag>" [--fandom "<fandom>"]
@@ -46,7 +47,7 @@ const STATUSES = ['full', 'in_progress', 'any'];
 const RATINGS = ['General Audiences', 'Teen And Up Audiences', 'Mature', 'Explicit', 'Not Rated'];
 // Author.Today shows characters, not words: about 6.5 characters with spaces per Russian word.
 const CHARS_PER_WORD = 6.5;
-const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f>\n'
+const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f>\n'
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>]\n'
   + '     | scan ["<fandom or tag>"] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
   + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any]\n'
@@ -140,7 +141,7 @@ const ONBOARDING = [
   'tell: теги можно в любой момент настроить отдельно для каждого фандома (--fandom)',
   'fandoms and/or originals → fandom add, set originals yes|no',
   'status: only finished (full), only being written (in_progress) or both (any) → set status',
-  'gen or pairing; if pairing — which categories (set categories) and, per fandom, which pairings (set relationships --fandom)',
+  'gen or pairing; if pairing — which categories (set categories) and, per fandom, which pairings (set relationships --fandom); with pairings set — gen of the fandom too? (set with_gen yes|no, general or --fandom)',
   'always last, answering is optional: ratings (gen has them too), size (set min_words / max_words), pages; per fandom too',
 ];
 
@@ -195,6 +196,10 @@ async function setCmd() {
       if (!fandom) fail('pairings belong to a fandom — give --fandom');
       target.relationships = list(value);
       if (!target.relationships.length) delete target.relationships;
+      break;
+    case 'with_gen':
+      if (!['yes', 'no'].includes(value)) fail('set with_gen yes|no');
+      target.with_gen = value === 'yes';
       break;
     case 'ao3_tag':
     case 'at_tag':
@@ -326,7 +331,8 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
   tags.require = [...new Set([...tags.require, ...require])];
   // Wanted pairings go to AO3 one search each (AO3 requires all given tags, so they cannot share one):
   // only fics with that pairing come back, never the whole fandom.
-  const pairingRuns = tags.relationships.length ? tags.relationships : [null];
+  // With with_gen, one more search: the fandom's gen fics (AO3 category tag "Gen").
+  const pairingRuns = tags.relationships.length ? [...tags.relationships, ...(tags.with_gen ? ['Gen'] : [])] : [null];
 
   const sources = [];
   const found = [];

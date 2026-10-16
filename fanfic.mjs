@@ -15,8 +15,9 @@
 //   node fanfic.mjs set with_gen yes|no [--fandom "<fandom>"]                             with pairings set: gen fics too
 //   node fanfic.mjs set ao3_tag|at_tag "<exact tag>" --fandom "<fandom>"                 where the fandom lives on each site
 //   node fanfic.mjs fandom add|remove "<fandom>"
+//   node fanfic.mjs author add|remove "<AO3 user>"                 authors the reader follows: their works join every scan
 //   node fanfic.mjs tags exclude|require|prefer|allow|remove "<tag>" [--fandom "<fandom>"]
-//   node fanfic.mjs scan ["<fandom or tag>"] [--originals] [--require "a,b"] [--exclude "x,y"] [--text "<words>"]
+//   node fanfic.mjs scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require "a,b"] [--exclude "x,y"] [--text "<words>"]
 //                        [--ao3 "<exact AO3 tag>"] [--at "<Author.Today tag>"] [--mode ru|ru+en] [--pages N]
 //                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any]
 //   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
@@ -29,7 +30,7 @@
 // preferred ones rank it up; categories (Gen, M/M...) and pairings narrow it. Per-fandom entries add to the
 // general lists, `allow` lifts a general exclude or require for that fandom (lib/fanfic.mjs effectiveTags).
 //
-// scan without a query goes through the reader's fandoms (and originals, if on). The AO3 tag is looked up
+// scan without a query goes through the reader's fandoms (and originals, if on), then the authors they follow. The AO3 tag is looked up
 // in data/fandoms.json (books only) unless --ao3 is given; the Author.Today tag defaults to the query when
 // it is in Cyrillic. Unfinished fics with no update for a year count as abandoned and are dropped, as are
 // fics the reader rejected (node reader.mjs filter).
@@ -47,9 +48,9 @@ const STATUSES = ['full', 'in_progress', 'any'];
 const RATINGS = ['General Audiences', 'Teen And Up Audiences', 'Mature', 'Explicit', 'Not Rated'];
 // Author.Today shows characters, not words: about 6.5 characters with spaces per Russian word.
 const CHARS_PER_WORD = 6.5;
-const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f>\n'
+const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user>\n'
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>]\n'
-  + '     | scan ["<fandom or tag>"] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
+  + '     | scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
   + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any]\n'
   + '     | saves ao3 <username> [--pages N]\n'
   + '     | similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]';
@@ -100,12 +101,15 @@ const verdict = (f) => (f.status === 'full' ? 'pass' : f.status === 'in_progress
 function applyFilters(found, tagsFor) {
   const dropped = { abandoned: 0, by_settings: [], blocked: [] };
   let fics = found.filter((f) => (f.status === 'abandoned' ? (dropped.abandoned++, false) : true));
-  fics = fics.map((f) => ({ ...f, ...matchTags(f, tagsFor(f)) })).filter((f) => {
+  fics = fics.map((f) => {
+    const t = tagsFor(f);
+    return { ...f, ...matchTags(f, t), _with_gen: t.with_gen };
+  }).filter((f) => {
     const why = [
       ...f.excluded_by.map((t) => `excluded: ${t}`),
       ...(f._server ? [] : f.missing.map((t) => `missing required: ${t}`)),
       ...(f.category_ok === false ? [`category ${f.category}`] : []),
-      ...(f.pairing_ok === false && !f._server_pairing ? ['not the wanted pairing'] : []),
+      ...(f.pairing_ok === false && !f._server_pairing && !(f._with_gen && /\bGen\b/.test(f.category ?? '')) ? ['not the wanted pairing'] : []),
     ];
     if (why.length) dropped.by_settings.push({ title: f.title, url: f.url, why });
     return !why.length;
@@ -123,7 +127,7 @@ function applyFilters(found, tagsFor) {
   // Stable: within the same number of preferred tags, the source's popularity order stays.
   fics.sort((a, b) => b.preferred.length - a.preferred.length);
   return {
-    fics: fics.map(({ excluded_by, missing, category_ok, pairing_ok, _server, _server_pairing, ...f }) => ({
+    fics: fics.map(({ excluded_by, missing, category_ok, pairing_ok, _server, _server_pairing, _with_gen, ...f }) => ({
       verdict: verdict(f),
       ...f,
       ...(category_ok === null || pairing_ok === null ? { unchecked: 'category and pairing — Author.Today lists do not show them' } : {}),
@@ -145,7 +149,7 @@ const ONBOARDING = [
   'always last, answering is optional: ratings (gen has them too), size (set min_words / max_words), pages; per fandom too',
 ];
 
-const blank = () => ({ mode: null, fandoms: [], originals: false, categories: [], exclude: [], require: [], prefer: [], scan: { pages: 1 }, by_fandom: {} });
+const blank = () => ({ mode: null, fandoms: [], authors: [], originals: false, categories: [], exclude: [], require: [], prefer: [], scan: { pages: 1 }, by_fandom: {} });
 
 /** Scan defaults for one search: general, then the fandom's own. */
 function scanDefaults(settings, names) {
@@ -241,6 +245,17 @@ async function setCmd() {
   out({ reader: reader.name, ...s });
 }
 
+async function authorCmd() {
+  const [, action, ...rest] = argv;
+  const name = rest.join(' ').trim();
+  if (!['add', 'remove'].includes(action) || !name) fail(USAGE);
+  const s = (await loadSettings()) ?? blank();
+  s.authors = (s.authors ?? []).filter((a) => a.toLowerCase() !== name.toLowerCase());
+  if (action === 'add') s.authors.push(name);
+  await saveSettings(s);
+  out({ reader: reader.name, authors: s.authors });
+}
+
 async function fandomCmd() {
   const [, action, ...rest] = argv;
   const name = rest.join(' ').trim();
@@ -319,6 +334,54 @@ async function scanAt(tag, { text, originals, pages }) {
   return { fics: kept, skipped: fics.length - kept.length };
 }
 
+/** Size, rating and status from the scan defaults (AO3 already filtered size and status; checked here for everything). */
+function fitScan(found, sc) {
+  const words = (f) => f.words || Math.round((f.chars ?? 0) / CHARS_PER_WORD);
+  const dropped_by_scan = [];
+  const fit = found.filter((f) => {
+    const why = [
+      ...(sc.status && sc.status !== 'any' && f.status !== sc.status ? [`status ${f.status}`] : []),
+      ...(sc.min_words && words(f) < sc.min_words ? [`${words(f)} words < ${sc.min_words}`] : []),
+      ...(sc.max_words && words(f) > sc.max_words ? [`${words(f)} words > ${sc.max_words}`] : []),
+      ...(sc.ratings?.length && f.site === 'ao3' && !sc.ratings.includes(f.rating) ? [`rating ${f.rating}`] : []),
+    ];
+    if (why.length) dropped_by_scan.push({ title: f.title, url: f.url, why });
+    return !why.length;
+  });
+  return { fit, dropped_by_scan };
+}
+
+/**
+ * All works of an AO3 author the reader follows, in any fandom. Each fic gets the settings of its own
+ * fandoms (pairings included), so an author's fic in a fandom the reader did not set up is judged by the general ones.
+ */
+async function scanAuthor(name, { flags, langs, settings }) {
+  const sc = { ...(settings.scan ?? {}), ...flags };
+  const pages = sc.pages === 'all' ? Infinity : Math.max(1, sc.pages ?? 1);
+  const found = [];
+  const source = { site: 'ao3', author: name };
+  try {
+    for (let p = 1; p <= pages; p++) {
+      const html = await get(`${AO3}/users/${encodeURIComponent(name)}/works?page=${p}`, { text: true, cacheDays: 1 });
+      if (html === null) {
+        source.error = `no AO3 user "${name}"`;
+        break;
+      }
+      const page = parseAo3(html);
+      found.push(...page);
+      if (page.length < 20) break;
+    }
+  } catch (e) {
+    source.error = `site did not answer: ${e.message.replace(/\s*https?:\/\/\S+/, '')}`;
+  }
+  const inLang = found.filter((f) => langs.includes(f.lang));
+  source.found = found.length;
+  source.other_languages = found.length - inLang.length;
+  const { fit, dropped_by_scan } = fitScan(inLang, sc);
+  const { fics, dropped } = applyFilters(fit, (f) => effectiveTags(settings, f.fandoms));
+  return { query: `author: ${name}`, sources: [source], fics, dropped: { ...dropped, by_scan_settings: dropped_by_scan } };
+}
+
 /** One search: a fandom (or any tag), or originals. */
 async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings }) {
   const sc = { ...scanDefaults(settings, [query]), ...flags };
@@ -358,19 +421,7 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
   // A fic with two wanted pairings comes back from both searches.
   const seen = new Set();
   const unique = found.filter((f) => !seen.has(f.url) && seen.add(f.url));
-  // Size, rating and completeness: AO3 already filtered size and completeness; checked here for everything.
-  const words = (f) => f.words || Math.round((f.chars ?? 0) / CHARS_PER_WORD);
-  const dropped_by_scan = [];
-  const fit = unique.filter((f) => {
-    const why = [
-      ...(sc.status && sc.status !== 'any' && f.status !== sc.status ? [`status ${f.status}`] : []),
-      ...(sc.min_words && words(f) < sc.min_words ? [`${words(f)} words < ${sc.min_words}`] : []),
-      ...(sc.max_words && words(f) > sc.max_words ? [`${words(f)} words > ${sc.max_words}`] : []),
-      ...(sc.ratings?.length && f.site === 'ao3' && !sc.ratings.includes(f.rating) ? [`rating ${f.rating}`] : []),
-    ];
-    if (why.length) dropped_by_scan.push({ title: f.title, url: f.url, why });
-    return !why.length;
-  });
+  const { fit, dropped_by_scan } = fitScan(unique, sc);
   const { fics, dropped } = applyFilters(fit, (f) => (f.site === 'ao3' ? effectiveTags(settings, [query, ao3?.tag, ...f.fandoms]) : tags));
   return {
     query: query ?? (originals ? 'originals' : atTag),
@@ -389,6 +440,7 @@ async function scan() {
     require: list(option('--require')),
     exclude: list(option('--exclude')),
     text: option('--text'),
+    author: option('--author'),
   };
   // Flags given for this one scan override the reader's scan defaults.
   const flags = {};
@@ -411,14 +463,19 @@ async function scan() {
   const query = argv.slice(1).join(' ').trim();
   const base = { ...opts, langs, settings: settings ?? blank() };
   let searches;
-  if (query || opts.ao3Opt || opts.atOpt || opts.originals) searches = [await scanOne(query || null, base)];
+  if (opts.author) searches = [await scanAuthor(opts.author, base)];
+  else if (query || opts.ao3Opt || opts.atOpt || opts.originals) searches = [await scanOne(query || null, base)];
   else {
     if (!settings) fail('no fanfic settings yet — run node fanfic.mjs settings and ask the reader first (modes/fanfic.md)');
-    if (!settings.fandoms.length && !settings.originals) fail('no fandoms and originals off — fandom add "<fandom>" or set originals yes');
+    if (!settings.fandoms.length && !settings.originals && !settings.authors?.length) fail('no fandoms, authors or originals — fandom add "<fandom>", author add "<name>" or set originals yes');
     searches = [];
     for (const f of settings.fandoms) searches.push(await scanOne(f, base));
     if (settings.originals) searches.push(await scanOne(null, { ...base, originals: true }));
+    for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
   }
+  // A fic found both in a fandom and by its author is shown once, where it came first.
+  const shown = new Set();
+  for (const s of searches) s.fics = s.fics.filter((f) => !shown.has(f.url) && shown.add(f.url));
   out({
     reader: reader.name,
     mode,
@@ -518,6 +575,7 @@ switch (argv[0]) {
   case 'settings': await settingsCmd(); break;
   case 'set': await setCmd(); break;
   case 'fandom': await fandomCmd(); break;
+  case 'author': await authorCmd(); break;
   case 'tags': await tagsCmd(); break;
   case 'scan': await scan(); break;
   case 'saves': await saves(); break;

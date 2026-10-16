@@ -13,6 +13,7 @@
 //   node fanfic.mjs set ratings "General Audiences,Teen And Up Audiences,..." [--fandom "<fandom>"]
 //   node fanfic.mjs set status full|in_progress|any [--fandom "<fandom>"]             finished, being written, or both
 //   node fanfic.mjs set with_gen yes|no [--fandom "<fandom>"]                             with pairings set: gen fics too
+//   node fanfic.mjs set aliases "ORV,Всеведущий читатель" --fandom "<fandom>"             other names for scan "<name>"
 //   node fanfic.mjs set ao3_tag|at_tag "<exact tag>" --fandom "<fandom>"                 where the fandom lives on each site
 //   node fanfic.mjs fandom add|remove "<fandom>"
 //   node fanfic.mjs author add|remove "<AO3 user>"                 authors the reader follows: their works join every scan
@@ -30,7 +31,9 @@
 // preferred ones rank it up; categories (Gen, M/M...) and pairings narrow it. Per-fandom entries add to the
 // general lists, `allow` lifts a general exclude or require for that fandom (lib/fanfic.mjs effectiveTags).
 //
-// scan without a query goes through the reader's fandoms (and originals, if on), then the authors they follow. The AO3 tag is looked up
+// scan without a query goes through the reader's fandoms (and originals, if on), then the authors they follow;
+// scan "<name>" — only that fandom: one of the reader's (by name, alias, or a part of either) with all its settings,
+// or else any AO3 tag. The AO3 tag is looked up
 // in data/fandoms.json (books only) unless --ao3 is given; the Author.Today tag defaults to the query when
 // it is in Cyrillic. Unfinished fics with no update for a year count as abandoned and are dropped, as are
 // fics the reader rejected (node reader.mjs filter).
@@ -40,7 +43,7 @@ import path from 'node:path';
 import { get } from './lib/http.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, matchTags, tasteSummary } from './lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary } from './lib/fanfic.mjs';
 
 const AO3 = 'https://archiveofourown.org';
 const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
@@ -48,7 +51,7 @@ const STATUSES = ['full', 'in_progress', 'any'];
 const RATINGS = ['General Audiences', 'Teen And Up Audiences', 'Mature', 'Explicit', 'Not Rated'];
 // Author.Today shows characters, not words: about 6.5 characters with spaces per Russian word.
 const CHARS_PER_WORD = 6.5;
-const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user>\n'
+const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|aliases|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user>\n'
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>]\n'
   + '     | scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
   + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any]\n'
@@ -204,6 +207,11 @@ async function setCmd() {
     case 'with_gen':
       if (!['yes', 'no'].includes(value)) fail('set with_gen yes|no');
       target.with_gen = value === 'yes';
+      break;
+    case 'aliases':
+      if (!fandom) fail('aliases belong to a fandom — give --fandom');
+      target.aliases = list(value);
+      if (!target.aliases.length) delete target.aliases;
       break;
     case 'ao3_tag':
     case 'at_tag':
@@ -464,7 +472,8 @@ async function scan() {
   const base = { ...opts, langs, settings: settings ?? blank() };
   let searches;
   if (opts.author) searches = [await scanAuthor(opts.author, base)];
-  else if (query || opts.ao3Opt || opts.atOpt || opts.originals) searches = [await scanOne(query || null, base)];
+  // One of the reader's fandoms, by name, alias or part of either: searched with all its settings.
+  else if (query || opts.ao3Opt || opts.atOpt || opts.originals) searches = [await scanOne((query && readerFandom(settings, query)) || query || null, base)];
   else {
     if (!settings) fail('no fanfic settings yet — run node fanfic.mjs settings and ask the reader first (modes/fanfic.md)');
     if (!settings.fandoms.length && !settings.originals && !settings.authors?.length) fail('no fandoms, authors or originals — fandom add "<fandom>", author add "<name>" or set originals yes');

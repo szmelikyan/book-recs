@@ -217,3 +217,13 @@ test('with_gen: the fandom answer wins over the general one', () => {
   assert.equal(effectiveTags(s, ['ORV']).with_gen, false);
   assert.equal(effectiveTags(s, ['TGCF']).with_gen, true);
 });
+
+test('a reader\'s fandom is found by name, alias, or a part of either or of its AO3 tag', async () => {
+  const { readerFandom } = await import('../lib/fanfic.mjs');
+  const s = { fandoms: ['Omniscient Reader', 'Tian Guan Ci Fu', 'Alien Stage'], by_fandom: { 'Omniscient Reader': { aliases: ['ORV'] }, 'Tian Guan Ci Fu': { ao3_tag: '天官赐福 - 墨香铜臭 | Tiān Guān Cì Fú - Mòxiāng Tóngxiù', aliases: ['Небожители'] } } };
+  assert.equal(readerFandom(s, 'orv'), 'Omniscient Reader');
+  assert.equal(readerFandom(s, 'небожители'), 'Tian Guan Ci Fu');
+  assert.equal(readerFandom(s, 'Mòxiāng'), 'Tian Guan Ci Fu');
+  assert.equal(readerFandom(s, 'alien'), 'Alien Stage');
+  assert.equal(readerFandom(s, 'Hurt/Comfort'), null, 'not a fandom of the reader: searched as an AO3 tag');
+});

@@ -47,7 +47,7 @@
 | `node reader.mjs rejected` / `unreject "<название>"` | список отвергнутых / вернуть книгу |
 | `node fanfic.mjs settings` | настройки фанфиков читателя; `onboarded: false` / `missing_required` — сначала спросить (`modes/fanfic.md`) |
 | `node fanfic.mjs set …` / `tags …` / `fandom add\|remove …` | записать ответ читателя: язык, статус, теги, фандомы, пейринги, тонкие настройки; `--fandom` — для одного фандома |
-| `node fanfic.mjs scan ["<фандом или тег>"]` | фики с AO3 и Author.Today по настройкам читателя |
+| `node fanfic.mjs scan ["<фандом или тег>" \| --author <логин>]` | фики с AO3 и Author.Today по настройкам читателя: все его фандомы и авторы, или один фандом (по названию, его части или `aliases`), или один автор |
 | `node fanfic.mjs saves ao3 <логин>` | закладки читателя с AO3 → `data/reader/sources/`, сводка вкуса |
 | `node fanfic.mjs similar --from-saves \| <ссылки>` | что сохраняют люди, сохранившие те же фики |
 

@@ -56,3 +56,9 @@ test('the profile shows the rejected list', () => {
   const p = run('import.mjs', 'profile');
   assert.ok(p.rejected.some((s) => s.startsWith('Безмолвное чтение — прочитано')));
 });
+
+test('a queued book is blocked as already on the reading list', () => {
+  run('reader.mjs', 'reject', 'Благословение небожителей', '--reason', 'queued');
+  const r = run('reader.mjs', 'filter', 'Благословение небожителей');
+  assert.equal(r.blocked[0].blocked, 'уже в списке на прочтение');
+});

@@ -2,7 +2,7 @@
 // Books a reader has turned down, and the filter every recommendation goes through.
 // All commands take --reader <name> (default: the computer's owner).
 //
-//   node reader.mjs reject "<title | key>" --reason read|not_interested [--note "<why>"]
+//   node reader.mjs reject "<title | key>" --reason read|not_interested|queued [--note "<why>"]
 //   node reader.mjs unreject "<title | key>"
 //   node reader.mjs rejected                          the list
 //   node reader.mjs filter "<title | key>" ...        which candidates must not be offered, and why
@@ -24,7 +24,7 @@ const reason = option('--reason');
 const note = option('--note');
 const [cmd, ...rest] = argv;
 const FILE = path.join(reader.dir, 'rejected.json');
-const REASONS = { read: 'прочитано', not_interested: 'не хочет читать' };
+const REASONS = { read: 'прочитано', not_interested: 'не хочет читать', queued: 'уже в списке на прочтение' };
 
 async function readJson(file, fallback) {
   try {
@@ -109,5 +109,5 @@ switch (cmd) {
   }
 
   default:
-    fail('usage: node reader.mjs [--reader <name>] reject <title> --reason read|not_interested [--note <why>] | unreject <title> | rejected | filter <title> ...');
+    fail('usage: node reader.mjs [--reader <name>] reject <title> --reason read|not_interested|queued [--note <why>] | unreject <title> | rejected | filter <title> ...');
 }

@@ -79,12 +79,17 @@ async function profile() {
   const all = await readdir(READER).catch(() => []);
   const files = all.filter((f) => f.endsWith('.json'));
   const summary = { reader: readerName, dir: path.relative(process.cwd(), READER), notes_file: path.relative(process.cwd(), path.join(READER, 'notes.md')), files };
+  // sources/: everything the reader gave us about their taste, kept whole (dialogues, lists, exports).
+  // notes.md indexes it; it does not replace it.
+  const sources = await readdir(path.join(READER, 'sources')).catch(() => []);
+  if (sources.length) summary.sources = sources.map((f) => path.relative(process.cwd(), path.join(READER, 'sources', f)));
   // notes.md: what the agent learned in earlier sessions (likes, dislikes, already read).
   if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
   for (const f of files) {
     const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
     if (f === 'rejected.json') {
-      summary.rejected = d.books.map((r) => `${r.title} — ${r.reason === 'read' ? 'прочитано' : 'не хочет'}${r.note ? `: ${r.note}` : ''}`);
+      const why = { read: 'прочитано', not_interested: 'не хочет', queued: 'уже в списке на прочтение' };
+      summary.rejected = d.books.map((r) => `${r.title} — ${why[r.reason] ?? r.reason}${r.note ? `: ${r.note}` : ''}`);
     } else if (d.source === 'goodreads') {
       const read = d.books.filter((b) => b.shelf === 'read');
       summary.goodreads = {

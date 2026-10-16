@@ -34,6 +34,12 @@ test('same-sex leads but fandom under 3000: not flagged', () => {
   assert.equal(probablyCut(b, { lang: 'ru', type: 'official', year: 2025 }), false);
 });
 
+test('unknown same-sex flag: small fandom settles it, unknown fandom does not', () => {
+  const b = { ...tgcf, lgbt: { value: false }, same_sex_leads: { value: null }, ao3: { works: 0 } };
+  assert.equal(probablyCut(b, { lang: 'ru', type: 'official', year: 2024 }), false);
+  assert.equal(probablyCut({ ...b, ao3: {} }, { lang: 'ru', type: 'official', year: 2024 }), null);
+});
+
 test('unknown LGBT flag on a 2022+ edition gives null', () => {
   const b = { ...tgcf, lgbt: { value: null } };
   assert.equal(probablyCut(b, { lang: 'ru', type: 'official', year: 2023 }), null);

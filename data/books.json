@@ -196,7 +196,7 @@
       "translations": [
         {
           "found": "2026-10-15",
-          "checked": "2026-10-15",
+          "checked": "2026-10-16",
           "deleted": false,
           "lang": "ru",
           "type": "official",
@@ -204,8 +204,9 @@
           "publisher": "РОСМЭН / O2 Young adult книги",
           "year": 2026,
           "years": "2025–2026",
-          "source_type": "fantlab",
-          "evidence": "на ФантЛабе 6 изданий 2025–2026, выход продолжается"
+          "source_type": "reader",
+          "evidence": "читательница (диалог 2 с ChatGPT, 2026-10-15): в официальном русском ORV вырезали даже гей-шутки, хотя книга по сути не про геев",
+          "cut": true
         }
       ],
       "added": "2026-10-15",
@@ -230,7 +231,7 @@
         "tag": "전지적 독자 시점 - 싱숑 | Omniscient Reader - Sing-Shong",
         "checked": "2026-10-15"
       },
-      "updated": "2026-10-15"
+      "updated": "2026-10-16"
     },
     "grave-robbers": {
       "translations": [
@@ -13186,6 +13187,685 @@
         "reason": "главные герои — Чэнь (мужчина) и Линь Юнь (женщина)"
       },
       "updated": "2026-10-16"
+    },
+    "wu-yi": {
+      "translations": [],
+      "added": "2026-10-16",
+      "title_orig": "无疑",
+      "titles": {
+        "ru": "У И",
+        "en": "Wu Yi",
+        "other": [
+          "Последний убийца",
+          "The Last Killer"
+        ]
+      },
+      "author": "Sha Qing",
+      "orig_lang": "zh",
+      "updated": "2026-10-16"
+    },
+    "qun-xing": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ, Астрель-СПб",
+          "year": 2024,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Издательство АСТ",
+          "year": 2024,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "群星",
+      "titles": {
+        "ru": "Звёзды"
+      },
+      "author": "Ци Юэ",
+      "orig_lang": "zh",
+      "fantlab_work_id": 1793441,
+      "updated": "2026-10-16",
+      "lgbt": {
+        "value": false,
+        "reason": "джен: ЛГБТ+-линии нет (прочитала читательница)"
+      },
+      "ao3": {
+        "works": 0,
+        "tag": null,
+        "checked": "2026-10-16"
+      }
+    },
+    "quanqiu-gaokao": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "in_progress",
+          "publisher": "Эксмо, Комильфо",
+          "year": 2026,
+          "source_type": "fantlab",
+          "years": "2025–2026",
+          "evidence": "ФантЛаб: вышли тома 1–2"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "全球高考",
+      "titles": {
+        "ru": "Глобальный экзамен",
+        "other": [
+          "Глобальный вступительный экзамен в университет",
+          "Вступительный экзамен в глобальный университет"
+        ]
+      },
+      "author": "Му Сули",
+      "orig_lang": "zh",
+      "fantlab_work_id": 1969789,
+      "lgbt": {
+        "value": true,
+        "reason": "романтическая линия Ю Хо и Цинь Цзю в каноне"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Ю Хо и Цинь Цзю"
+      },
+      "updated": "2026-10-16"
+    },
+    "traitor-baru-cormorant": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо: Fanzon",
+          "year": 2017,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Traitor Baru Cormorant",
+      "titles": {
+        "ru": "Бару Корморан, предательница",
+        "en": "The Traitor Baru Cormorant",
+        "other": [
+          "Предательница Бару Корморан"
+        ]
+      },
+      "author": "Сет Дикинсон",
+      "orig_lang": "en",
+      "fantlab_work_id": 681238,
+      "updated": "2026-10-16"
+    },
+    "gideon-the-ninth": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо: Fanzon",
+          "year": 2020,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Gideon the Ninth",
+      "titles": {
+        "ru": "Гидеон из Девятого дома",
+        "en": "Gideon the Ninth"
+      },
+      "author": "Тэмсин Мьюир",
+      "orig_lang": "en",
+      "fantlab_work_id": 1191547,
+      "updated": "2026-10-16"
+    },
+    "the-city-we-became": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2023,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The City We Became",
+      "titles": {
+        "ru": "Город, которым мы стали",
+        "en": "The City We Became"
+      },
+      "author": "Н. К. Джемисин",
+      "orig_lang": "en",
+      "fantlab_work_id": 934958,
+      "lgbt": {
+        "value": true,
+        "reason": "в каноне квир-персонажи среди главных: Мэнни (гей), Бронка (лесбиянка)"
+      },
+      "updated": "2026-10-16"
+    },
+    "the-bone-shard-daughter": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2021,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Bone Shard Daughter",
+      "titles": {
+        "ru": "Дочь костяных осколков",
+        "en": "The Bone Shard Daughter"
+      },
+      "author": "Андреа Стюарт",
+      "orig_lang": "en",
+      "fantlab_work_id": 1340747,
+      "updated": "2026-10-16"
+    },
+    "the-windup-girl": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Астрель",
+          "year": 2012,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2014,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2024,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Windup Girl",
+      "titles": {
+        "ru": "Заводная",
+        "en": "The Windup Girl"
+      },
+      "author": "Паоло Бачигалупи",
+      "orig_lang": "en",
+      "fantlab_work_id": 121614,
+      "updated": "2026-10-16"
+    },
+    "synners": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2021,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Synners",
+      "titles": {
+        "ru": "Искусники",
+        "en": "Synners"
+      },
+      "author": "Пэт Кэдиган",
+      "orig_lang": "en",
+      "fantlab_work_id": 156267,
+      "updated": "2026-10-16"
+    },
+    "piranesi": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2020,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Piranesi",
+      "titles": {
+        "ru": "Пиранези",
+        "en": "Piranesi"
+      },
+      "author": "Сюзанна Кларк",
+      "orig_lang": "en",
+      "fantlab_work_id": 1207613,
+      "updated": "2026-10-16"
+    },
+    "ninefox-gambit": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо: Fanzon",
+          "year": 2018,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Ninefox Gambit",
+      "titles": {
+        "ru": "Гамбит девятихвостого лиса",
+        "en": "Ninefox Gambit"
+      },
+      "author": "Юн Ха Ли",
+      "orig_lang": "en",
+      "fantlab_work_id": 803400,
+      "updated": "2026-10-16"
+    },
+    "lose-the-time-war": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ: Mainstream",
+          "year": 2022,
+          "source_type": "fantlab",
+          "cut": false,
+          "evidence": "читательница: есть полный файл этого перевода"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "This Is How You Lose the Time War",
+      "titles": {
+        "ru": "Как проиграть в войне времён",
+        "en": "This Is How You Lose the Time War",
+        "other": [
+          "Как проиграть войну во времени"
+        ]
+      },
+      "author": "Амаль Эль-Мохтар, Макс Гладстон",
+      "orig_lang": "en",
+      "fantlab_work_id": 1179219,
+      "lgbt": {
+        "value": true,
+        "reason": "центральная линия — переписка и любовь двух агентов-женщин, Ред и Блу"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Ред и Блу"
+      },
+      "updated": "2026-10-16"
+    },
+    "the-city-and-the-city": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2013,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо: Fanzon",
+          "year": 2020,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The City & the City",
+      "titles": {
+        "ru": "Город и город",
+        "en": "The City & the City"
+      },
+      "author": "Чайна Мьевиль",
+      "orig_lang": "en",
+      "fantlab_work_id": 38502,
+      "updated": "2026-10-16"
+    },
+    "the-gone-world": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо: Fanzon",
+          "year": 2019,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Gone World",
+      "titles": {
+        "ru": "Исчезнувший мир",
+        "en": "The Gone World"
+      },
+      "author": "Том Светерлич",
+      "orig_lang": "en",
+      "fantlab_work_id": 1083852,
+      "updated": "2026-10-16"
+    },
+    "devotion-of-suspect-x": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Иностранка",
+          "year": 2007,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Истари Комикс",
+          "year": 2019,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "容疑者Xの献身",
+      "titles": {
+        "ru": "Жертва подозреваемого X",
+        "en": "The Devotion of Suspect X",
+        "other": [
+          "Преданность подозреваемого X"
+        ]
+      },
+      "author": "Кэйго Хигасино",
+      "orig_lang": "ja",
+      "fantlab_work_id": 517809,
+      "updated": "2026-10-16"
+    },
+    "space-between-worlds": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Space Between Worlds",
+      "titles": {
+        "ru": "Пространство между мирами",
+        "en": "The Space Between Worlds"
+      },
+      "author": "Микайя Джонсон",
+      "orig_lang": "en",
+      "fantlab_work_id": 1358651,
+      "updated": "2026-10-16"
+    },
+    "u-oruzhiya-net-imeni": {
+      "translations": [],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "У оружия нет имени"
+      },
+      "author": "Александр Гедеон, Евгения Гедеон",
+      "orig_lang": "ru",
+      "fantlab_work_id": 1181688,
+      "updated": "2026-10-16"
+    },
+    "drama-na-niobee": {
+      "translations": [],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Драма на Ниобее"
+      },
+      "author": "Сергей Снегов",
+      "orig_lang": "ru",
+      "fantlab_work_id": 13828,
+      "updated": "2026-10-16"
+    },
+    "priest-ubiystvo": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Убийство",
+        "en": "Assassinate",
+        "other": [
+          "Покушение"
+        ]
+      },
+      "author": "Priest",
+      "orig_lang": "zh",
+      "updated": "2026-10-16",
+      "title_orig": "刺杀",
+      "year": 2015,
+      "type": "рассказ",
+      "note": "рассказ в сборнике 机械幻想-蒸汽朋克之梦 (Machine Fantasy: A Dream of Steampunk)",
+      "sources": [
+        "en.wikipedia.org/wiki/Priest_bibliography"
+      ]
+    },
+    "sorvat-lunu-s-nebes": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "in_progress",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — нет"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Сорвать луну с небес"
+      },
+      "author": "Лань Мин Юэ",
+      "orig_lang": "zh",
+      "updated": "2026-10-16"
+    },
+    "polagayus-na-bednost": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Я полагаюсь на бедность, чтобы пройти игры на выживание",
+        "en": "I Rely On Poverty To Sweep Through Survival Games"
+      },
+      "updated": "2026-10-16",
+      "author": "Бай Тан (Bai Tang)",
+      "orig_lang": "zh",
+      "sources": [
+        "goodreads: book 55849151"
+      ]
+    },
+    "proklyataya-zhazhda-vyzhivaniya": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Эта проклятая жажда выживания",
+        "other": [
+          "Это проклятое желание выжить"
+        ],
+        "en": "This Damned Thirst for Survival"
+      },
+      "updated": "2026-10-16",
+      "title_orig": "这该死的求生欲",
+      "author": "Ван Саньшань (望三山)",
+      "orig_lang": "zh",
+      "sources": [
+        "goodreads: book 62083186"
+      ]
+    },
+    "langya-bang": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Список архива Ланья",
+        "en": "Nirvana in Fire",
+        "other": [
+          "Нирвана в огне",
+          "The Langya List"
+        ]
+      },
+      "author": "Хай Янь (海宴)",
+      "orig_lang": "zh",
+      "updated": "2026-10-16",
+      "title_orig": "琅琊榜",
+      "sources": [
+        "goodreads: series 416294"
+      ]
+    },
+    "happy-dumpling-bereg": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "full",
+          "source_type": "reader",
+          "evidence": "таблица читательницы «на прочтение»: перевод завершён — да"
+        }
+      ],
+      "added": "2026-10-16",
+      "titles": {
+        "ru": "Берег"
+      },
+      "author": "Happy Dumpling",
+      "updated": "2026-10-16",
+      "note": "по словам читательницы, нигде не опубликована"
     }
   }
 }

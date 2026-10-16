@@ -1,0 +1,506 @@
+#!/usr/bin/env node
+// Fanfics (and originals) from the sites a script may read: AO3 tag pages (/tags/<tag>/works —
+// robots.txt closes /works/search) and Author.Today tag pages (/work/tag/<tag> — /search is closed).
+// Keeps facts and links to the fics, never their text. Ficbook, fanfics.me and FanFiction.net are not
+// read by scripts: the agent searches them on the web, after offering it to the reader (modes/fanfic.md).
+//
+//   node fanfic.mjs settings                                     the reader's settings; "onboarded": false → ask first (modes/fanfic.md)
+//   node fanfic.mjs set mode ru|ru+en
+//   node fanfic.mjs set originals yes|no
+//   node fanfic.mjs set categories "Gen,M/M,F/F,F/M,Multi,Other" [--fandom "<fandom>"]   (empty "" clears)
+//   node fanfic.mjs set relationships "A/B,C/D" --fandom "<fandom>"                       (empty "" clears)
+//   node fanfic.mjs set pages|min_words|max_words <N> [--fandom "<fandom>"]               scan defaults ("" clears)
+//   node fanfic.mjs set ratings "General Audiences,Teen And Up Audiences,..." [--fandom "<fandom>"]
+//   node fanfic.mjs set status full|in_progress|any [--fandom "<fandom>"]             finished, being written, or both
+//   node fanfic.mjs set ao3_tag|at_tag "<exact tag>" --fandom "<fandom>"                 where the fandom lives on each site
+//   node fanfic.mjs fandom add|remove "<fandom>"
+//   node fanfic.mjs tags exclude|require|prefer|allow|remove "<tag>" [--fandom "<fandom>"]
+//   node fanfic.mjs scan ["<fandom or tag>"] [--originals] [--require "a,b"] [--exclude "x,y"] [--text "<words>"]
+//                        [--ao3 "<exact AO3 tag>"] [--at "<Author.Today tag>"] [--mode ru|ru+en] [--pages N]
+//                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any]
+//   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
+//   node fanfic.mjs similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]
+//                                                                  what people who saved the same fics also saved
+// All commands take --reader <name>.
+//
+// Settings (data/reader/fanfic-settings.json): excluded tags drop a fic; required tags must all be there;
+// preferred ones rank it up; categories (Gen, M/M...) and pairings narrow it. Per-fandom entries add to the
+// general lists, `allow` lifts a general exclude or require for that fandom (lib/fanfic.mjs effectiveTags).
+//
+// scan without a query goes through the reader's fandoms (and originals, if on). The AO3 tag is looked up
+// in data/fandoms.json (books only) unless --ao3 is given; the Author.Today tag defaults to the query when
+// it is in Cyrillic. Unfinished fics with no update for a year count as abandoned and are dropped, as are
+// fics the reader rejected (node reader.mjs filter).
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { get } from './lib/http.mjs';
+import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
+import { norm, today } from './lib/store.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, matchTags, tasteSummary } from './lib/fanfic.mjs';
+
+const AO3 = 'https://archiveofourown.org';
+const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
+const STATUSES = ['full', 'in_progress', 'any'];
+const RATINGS = ['General Audiences', 'Teen And Up Audiences', 'Mature', 'Explicit', 'Not Rated'];
+// Author.Today shows characters, not words: about 6.5 characters with spaces per Russian word.
+const CHARS_PER_WORD = 6.5;
+const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|pages|min_words|max_words|ratings|status|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f>\n'
+  + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>]\n'
+  + '     | scan ["<fandom or tag>"] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
+  + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any]\n'
+  + '     | saves ao3 <username> [--pages N]\n'
+  + '     | similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]';
+
+const argv = process.argv.slice(2);
+const readerArg = argv.includes('--reader') ? argv.slice(argv.indexOf('--reader'), argv.indexOf('--reader') + 2) : [];
+const reader = takeReader(argv);
+const option = (name) => {
+  const at = argv.indexOf(name);
+  return at >= 0 ? argv.splice(at, 2)[1] : undefined;
+};
+const flag = (name) => {
+  const at = argv.indexOf(name);
+  return at >= 0 ? (argv.splice(at, 1), true) : false;
+};
+const list = (s) => (s ? s.split(',').map((t) => t.trim()).filter(Boolean) : []);
+
+const SETTINGS_FILE = path.join(reader.dir, 'fanfic-settings.json');
+const SOURCES = path.join(reader.dir, 'sources');
+
+async function readJson(file, fallback) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+const loadSettings = () => readJson(SETTINGS_FILE, null);
+
+async function saveSettings(s) {
+  await mkdir(reader.dir, { recursive: true });
+  await writeFile(SETTINGS_FILE, JSON.stringify(s, null, 2) + '\n');
+}
+
+async function modeLangs(given, settings) {
+  const mode = given ?? settings?.mode ?? (await loadConfig()).default_mode ?? 'ru';
+  if (!['ru', 'ru+en'].includes(mode)) fail(`unknown mode "${mode}" — ru or ru+en`);
+  return { mode, langs: mode === 'ru' ? ['ru'] : ['ru', 'en'] };
+}
+
+const verdict = (f) => (f.status === 'full' ? 'pass' : f.status === 'in_progress' ? 'pass_in_progress' : 'unknown');
+
+/**
+ * Drops abandoned fics, fics that break the settings and the reader's rejections; ranks preferred tags up.
+ * `tagsFor`: fic → effective settings. Fics with `_server` were already filtered by AO3 for required tags.
+ */
+function applyFilters(found, tagsFor) {
+  const dropped = { abandoned: 0, by_settings: [], blocked: [] };
+  let fics = found.filter((f) => (f.status === 'abandoned' ? (dropped.abandoned++, false) : true));
+  fics = fics.map((f) => ({ ...f, ...matchTags(f, tagsFor(f)) })).filter((f) => {
+    const why = [
+      ...f.excluded_by.map((t) => `excluded: ${t}`),
+      ...(f._server ? [] : f.missing.map((t) => `missing required: ${t}`)),
+      ...(f.category_ok === false ? [`category ${f.category}`] : []),
+      ...(f.pairing_ok === false ? ['not the wanted pairing'] : []),
+    ];
+    if (why.length) dropped.by_settings.push({ title: f.title, url: f.url, why });
+    return !why.length;
+  });
+  if (fics.length) {
+    const names = [...new Set(fics.flatMap((f) => [f.title, f.url]))];
+    const res = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'reader.mjs'), ...readerArg, 'filter', ...names], { encoding: 'utf8' }));
+    const why = new Map(res.blocked.map((b) => [b.query, b.blocked]));
+    fics = fics.filter((f) => {
+      const reason = why.get(f.title) ?? why.get(f.url);
+      if (reason) dropped.blocked.push({ title: f.title, url: f.url, blocked: reason });
+      return !reason;
+    });
+  }
+  // Stable: within the same number of preferred tags, the source's popularity order stays.
+  fics.sort((a, b) => b.preferred.length - a.preferred.length);
+  return {
+    fics: fics.map(({ excluded_by, missing, category_ok, pairing_ok, _server, ...f }) => ({
+      verdict: verdict(f),
+      ...f,
+      ...(category_ok === null || pairing_ok === null ? { unchecked: 'category and pairing — Author.Today lists do not show them' } : {}),
+    })),
+    dropped,
+  };
+}
+
+// ---------- settings ----------
+
+const ONBOARDING = [
+  'language: только русский (ru) или русский и английский (ru+en) → set mode',
+  'disliked tags: исключаются полностью → tags exclude',
+  'liked tags: для каждого — обязательный (tags require) или желательный (tags prefer)',
+  'tell: теги можно в любой момент настроить отдельно для каждого фандома (--fandom)',
+  'fandoms and/or originals → fandom add, set originals yes|no',
+  'status: only finished (full), only being written (in_progress) or both (any) → set status',
+  'gen or pairing; if pairing — which categories (set categories) and, per fandom, which pairings (set relationships --fandom)',
+  'always last, answering is optional: ratings (gen has them too), size (set min_words / max_words), pages; per fandom too',
+];
+
+const blank = () => ({ mode: null, fandoms: [], originals: false, categories: [], exclude: [], require: [], prefer: [], scan: { pages: 1 }, by_fandom: {} });
+
+/** Scan defaults for one search: general, then the fandom's own. */
+function scanDefaults(settings, names) {
+  const n = names.filter(Boolean).map(norm);
+  const own = Object.entries(settings?.by_fandom ?? {}).filter(([k]) => n.some((x) => x.includes(norm(k))));
+  return {
+    ...(settings?.scan ?? {}),
+    ...Object.assign({}, ...own.map(([, f]) => f.scan ?? {})),
+    ao3_tag: own.map(([, f]) => f.ao3_tag).filter(Boolean).at(-1),
+    at_tag: own.map(([, f]) => f.at_tag).filter(Boolean).at(-1),
+  };
+}
+
+// Answers a scan cannot go without: ask for these before scanning.
+const missingRequired = (s) => [...(s?.mode ? [] : ['mode']), ...(s?.scan?.status ? [] : ['status'])];
+
+async function settingsCmd() {
+  const s = await loadSettings();
+  const missing = missingRequired(s);
+  out(s
+    ? { reader: reader.name, onboarded: true, file: path.relative(ROOT, SETTINGS_FILE), ...(missing.length ? { missing_required: missing } : {}), ...s }
+    : { reader: reader.name, onboarded: false, ask: ONBOARDING });
+}
+
+async function setCmd() {
+  const fandom = option('--fandom');
+  const [, key, ...rest] = argv;
+  const value = rest.join(' ').trim();
+  const s = (await loadSettings()) ?? blank();
+  const target = fandom ? (s.by_fandom[fandom] ??= {}) : s;
+  switch (key) {
+    case 'mode':
+      if (fandom || !['ru', 'ru+en'].includes(value)) fail('set mode ru|ru+en (not per fandom)');
+      s.mode = value;
+      break;
+    case 'originals':
+      if (fandom || !['yes', 'no'].includes(value)) fail('set originals yes|no');
+      s.originals = value === 'yes';
+      break;
+    case 'categories': {
+      const cats = list(value);
+      const bad = cats.filter((c) => !CATEGORIES.includes(c));
+      if (bad.length) fail(`unknown categories ${bad.join(', ')} — AO3 has ${CATEGORIES.join(', ')}`);
+      target.categories = cats;
+      if (fandom && !cats.length) delete target.categories;
+      break;
+    }
+    case 'relationships':
+      if (!fandom) fail('pairings belong to a fandom — give --fandom');
+      target.relationships = list(value);
+      if (!target.relationships.length) delete target.relationships;
+      break;
+    case 'ao3_tag':
+    case 'at_tag':
+      if (!fandom) fail(`${key} belongs to a fandom — give --fandom`);
+      if (value) target[key] = value;
+      else delete target[key];
+      break;
+    case 'pages':
+    case 'min_words':
+    case 'max_words':
+    case 'ratings':
+    case 'status': {
+      let v;
+      if (key === 'ratings') {
+        v = list(value);
+        const bad = v.filter((r) => !RATINGS.includes(r));
+        if (bad.length) fail(`unknown ratings ${bad.join(', ')} — AO3 has ${RATINGS.join(', ')}`);
+        if (!v.length) v = undefined;
+      } else if (key === 'status') {
+        if (!STATUSES.includes(value)) fail(`set status ${STATUSES.join('|')}`);
+        v = value;
+      } else if (value) {
+        v = Number(value);
+        if (!Number.isInteger(v) || v < (key === 'pages' ? 1 : 0)) fail(`${key} must be a whole number`);
+      }
+      const sc = (target.scan ??= {});
+      if (v === undefined) delete sc[key];
+      else sc[key] = v;
+      if (!Object.keys(sc).length) delete target.scan;
+      break;
+    }
+    default:
+      fail(USAGE);
+  }
+  if (fandom && !Object.keys(target).length) delete s.by_fandom[fandom];
+  await saveSettings(s);
+  out({ reader: reader.name, ...s });
+}
+
+async function fandomCmd() {
+  const [, action, ...rest] = argv;
+  const name = rest.join(' ').trim();
+  if (!['add', 'remove'].includes(action) || !name) fail(USAGE);
+  const s = (await loadSettings()) ?? blank();
+  s.fandoms = s.fandoms.filter((f) => norm(f) !== norm(name));
+  if (action === 'add') s.fandoms.push(name);
+  await saveSettings(s);
+  out({ reader: reader.name, fandoms: s.fandoms });
+}
+
+async function tagsCmd() {
+  const fandom = option('--fandom');
+  const [, action, ...rest] = argv;
+  const tag = rest.join(' ').trim();
+  const lists = ['exclude', 'require', 'prefer', 'allow'];
+  if (![...lists, 'remove'].includes(action) || !tag) fail(USAGE);
+  if (action === 'allow' && !fandom) fail('allow lifts a general exclude or require for one fandom — give --fandom');
+  const s = (await loadSettings()) ?? blank();
+  const target = fandom ? (s.by_fandom[fandom] ??= {}) : s;
+  // A tag sits in one list at a level: moving it to another list takes it out of the old one.
+  for (const k of lists) if (target[k]) target[k] = target[k].filter((t) => norm(t) !== norm(tag));
+  if (action !== 'remove') (target[action] ??= []).push(tag);
+  for (const k of lists) if (fandom && target[k] && !target[k].length) delete target[k];
+  if (fandom && !Object.keys(target).length) delete s.by_fandom[fandom];
+  await saveSettings(s);
+  out({ reader: reader.name, ...s });
+}
+
+// ---------- scan ----------
+
+async function ao3Tag(query, given, originals) {
+  if (given) return { tag: given, from: '--ao3' };
+  if (originals) return { tag: 'Original Work', from: 'originals' };
+  if (!query) return null;
+  const tags = (await readJson(path.join(DATA, 'fandoms.json'), { tags: [] })).tags;
+  const words = query.toLowerCase().split(/\s+/);
+  const own = tags.find(({ tag }) => words.every((w) => tag.toLowerCase().includes(w)) && / - /.test(tag) && !/All Media|& Related/.test(tag));
+  return own ? { tag: own.tag, from: 'data/fandoms.json', works: own.works } : { tag: query, from: 'as given (any AO3 tag: fandom, pairing, trope)' };
+}
+
+async function scanAo3(tag, lang, { require, exclude, text, pages, sc }) {
+  const params = new URLSearchParams({ 'work_search[language_id]': lang, 'work_search[sort_column]': 'kudos_count' });
+  if (sc.status === 'full') params.set('work_search[complete]', 'T');
+  if (sc.status === 'in_progress') params.set('work_search[complete]', 'F');
+  if (sc.min_words) params.set('work_search[words_from]', sc.min_words);
+  if (sc.max_words) params.set('work_search[words_to]', sc.max_words);
+  if (require.length) params.set('work_search[other_tag_names]', require.join(','));
+  if (exclude.length) params.set('work_search[excluded_tag_names]', exclude.join(','));
+  if (text) params.set('work_search[query]', text);
+  const fics = [];
+  for (let p = 1; p <= pages; p++) {
+    params.set('page', p);
+    const html = await get(`${AO3}/tags/${ao3TagPath(tag)}/works?${params}`, { text: true, cacheDays: 1 });
+    if (html === null) return { error: 'tag not found on AO3 — pass the exact tag with --ao3', fics };
+    const page = parseAo3(html);
+    fics.push(...page.map((f) => ({ ...f, _server: true })));
+    if (page.length < 20) break;
+  }
+  return { fics };
+}
+
+async function scanAt(tag, { text, originals, pages }) {
+  const fics = [];
+  for (let p = 1; p <= pages; p++) {
+    const html = await get(`https://author.today/work/tag/${encodeURIComponent(tag)}?sorting=likes&page=${p}`, { text: true, cacheDays: 1 });
+    if (!html || atPageTag(html)?.toLowerCase() !== tag.toLowerCase()) return { error: 'no such tag on Author.Today — try another spelling with --at', fics };
+    const page = parseAt(html);
+    fics.push(...page);
+    if (page.length < 25) break;
+  }
+  // No text search there: the title, genres and summary stand in.
+  const hay = (f) => norm([f.title, f.summary, ...f.genres].join(' '));
+  const kept = fics.filter((f) => f.genres.includes('Фанфик') !== originals)
+    .filter((f) => !text || norm(text).split(' ').every((w) => hay(f).includes(w)));
+  return { fics: kept, skipped: fics.length - kept.length };
+}
+
+/** One search: a fandom (or any tag), or originals. */
+async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings }) {
+  const sc = { ...scanDefaults(settings, [query]), ...flags };
+  const pages = Math.max(1, sc.pages ?? 1);
+  const ao3 = await ao3Tag(query, ao3Opt ?? sc.ao3_tag, originals);
+  const atTag = atOpt ?? sc.at_tag ?? (query && /\p{Script=Cyrillic}/u.test(query) ? query.toLowerCase() : null);
+  const tags = effectiveTags(settings, [query, ao3?.tag]);
+  tags.exclude = [...new Set([...tags.exclude, ...exclude])];
+  tags.require = [...new Set([...tags.require, ...require])];
+  // One wanted pairing can be asked of AO3 directly; several are checked here, after the fact.
+  const serverRequire = [...tags.require, ...(tags.relationships.length === 1 ? tags.relationships : [])];
+
+  const sources = [];
+  const found = [];
+  const run = async (info, fn) => {
+    try {
+      const { fics, error, skipped } = await fn();
+      sources.push({ ...info, found: fics.length, ...(skipped ? { skipped_by_genre_or_text: skipped } : {}), ...(error ? { error } : {}) });
+      found.push(...fics);
+    } catch (e) {
+      sources.push({ ...info, found: 0, error: e.message });
+    }
+  };
+  if (ao3) for (const lang of langs) await run({ site: 'ao3', tag: ao3.tag, tag_from: ao3.from, lang }, () => scanAo3(ao3.tag, lang, { require: serverRequire, exclude: tags.exclude, text, pages, sc }));
+  if (atTag) await run({ site: 'author.today', tag: atTag, note: 'tags matched in genres and summary — approximate' }, () => scanAt(atTag, { text, originals, pages }));
+  else sources.push({ site: 'author.today', skipped: originals ? 'originals there need a Russian tag — pass --at' : 'query is not in Cyrillic — pass the Russian tag with --at' });
+  // Size, rating and completeness: AO3 already filtered size and completeness; checked here for everything.
+  const words = (f) => f.words || Math.round((f.chars ?? 0) / CHARS_PER_WORD);
+  const dropped_by_scan = [];
+  const fit = found.filter((f) => {
+    const why = [
+      ...(sc.status && sc.status !== 'any' && f.status !== sc.status ? [`status ${f.status}`] : []),
+      ...(sc.min_words && words(f) < sc.min_words ? [`${words(f)} words < ${sc.min_words}`] : []),
+      ...(sc.max_words && words(f) > sc.max_words ? [`${words(f)} words > ${sc.max_words}`] : []),
+      ...(sc.ratings?.length && f.site === 'ao3' && !sc.ratings.includes(f.rating) ? [`rating ${f.rating}`] : []),
+    ];
+    if (why.length) dropped_by_scan.push({ title: f.title, url: f.url, why });
+    return !why.length;
+  });
+  const { fics, dropped } = applyFilters(fit, (f) => (f.site === 'ao3' ? effectiveTags(settings, [query, ao3?.tag, ...f.fandoms]) : tags));
+  return {
+    query: query ?? (originals ? 'originals' : atTag),
+    settings_used: { ...tags, scan: { ...sc, pages }, text: text ?? null },
+    sources,
+    fics,
+    dropped: { ...dropped, by_scan_settings: dropped_by_scan },
+  };
+}
+
+async function scan() {
+  const opts = {
+    originals: flag('--originals'),
+    ao3Opt: option('--ao3'),
+    atOpt: option('--at'),
+    require: list(option('--require')),
+    exclude: list(option('--exclude')),
+    text: option('--text'),
+  };
+  // Flags given for this one scan override the reader's scan defaults.
+  const flags = {};
+  const pagesOpt = option('--pages');
+  if (pagesOpt) flags.pages = Number(pagesOpt);
+  const minOpt = option('--min-words');
+  if (minOpt) flags.min_words = Number(minOpt);
+  const maxOpt = option('--max-words');
+  if (maxOpt) flags.max_words = Number(maxOpt);
+  const ratingsOpt = option('--ratings');
+  if (ratingsOpt) flags.ratings = list(ratingsOpt);
+  const statusOpt = option('--status');
+  if (statusOpt) {
+    if (!STATUSES.includes(statusOpt)) fail(`--status ${STATUSES.join('|')}`);
+    flags.status = statusOpt;
+  }
+  opts.flags = flags;
+  const settings = await loadSettings();
+  const { mode, langs } = await modeLangs(option('--mode'), settings);
+  const query = argv.slice(1).join(' ').trim();
+  const base = { ...opts, langs, settings: settings ?? blank() };
+  let searches;
+  if (query || opts.ao3Opt || opts.atOpt || opts.originals) searches = [await scanOne(query || null, base)];
+  else {
+    if (!settings) fail('no fanfic settings yet — run node fanfic.mjs settings and ask the reader first (modes/fanfic.md)');
+    if (!settings.fandoms.length && !settings.originals) fail('no fandoms and originals off — fandom add "<fandom>" or set originals yes');
+    searches = [];
+    for (const f of settings.fandoms) searches.push(await scanOne(f, base));
+    if (settings.originals) searches.push(await scanOne(null, { ...base, originals: true }));
+  }
+  out({
+    reader: reader.name,
+    mode,
+    ...(settings ? {} : { onboarded: false }),
+    ...(missingRequired(settings).length ? { missing_required: missingRequired(settings) } : {}),
+    searches,
+    // Not read by scripts: offer these to the reader, then search them on the web (modes/fanfic.md).
+    web_search_next: ['ficbook.net', 'fanfics.me', ...(langs.includes('en') ? ['fanfiction.net'] : [])],
+  });
+}
+
+// ---------- saves ----------
+
+async function ao3Bookmarks(user, pages, cacheDays) {
+  const fics = [];
+  for (let p = 1; p <= pages; p++) {
+    const html = await get(`${AO3}/users/${encodeURIComponent(user)}/bookmarks?page=${p}`, { text: true, cacheDays });
+    if (html === null) return { error: `no AO3 user "${user}"`, fics };
+    fics.push(...parseAo3(html));
+    if ((html.match(/<li id="bookmark_\d+"/g) ?? []).length < 20) break;
+  }
+  return { fics };
+}
+
+async function saves() {
+  const pages = Math.max(1, Number(option('--pages') ?? 50));
+  const [, site, user] = argv;
+  if (site !== 'ao3' || !user) fail(USAGE);
+  const { fics, error } = await ao3Bookmarks(user, pages, 0);
+  if (error) fail(error);
+  const file = path.join(SOURCES, `ao3-bookmarks-${user}.json`);
+  await mkdir(SOURCES, { recursive: true });
+  await writeFile(file, JSON.stringify({ site: 'ao3', user, fetched: today(), bookmarks: fics }, null, 1) + '\n');
+  out({ reader: reader.name, saved: path.relative(ROOT, file), taste: tasteSummary(fics) });
+}
+
+async function readerSaves() {
+  const files = (await readdir(SOURCES).catch(() => [])).filter((f) => /^ao3-bookmarks-.+\.json$/.test(f));
+  const all = await Promise.all(files.map((f) => readJson(path.join(SOURCES, f), null)));
+  return all.filter(Boolean);
+}
+
+// ---------- similar ----------
+
+async function similar() {
+  const fromSaves = flag('--from-saves');
+  const seedLimit = Math.max(1, Number(option('--seeds') ?? 10));
+  const perSeed = Math.max(1, Number(option('--users') ?? 10));
+  const settings = (await loadSettings()) ?? blank();
+  const { mode, langs } = await modeLangs(option('--mode'), settings);
+  const own = await readerSaves();
+  const ownUsers = new Set(own.map((s) => s.user.toLowerCase()));
+  const ownUrls = new Set(own.flatMap((s) => s.bookmarks.map((b) => b.url)));
+  const ids = argv.slice(1).map((a) => a.match(/works\/(\d+)/)?.[1] ?? (/^\d+$/.test(a) ? a : null));
+  if (ids.includes(null)) fail('give AO3 work URLs or ids');
+  const seeds = [...ids.map((id) => ({ url: `${AO3}/works/${id}`, title: null })), ...(fromSaves ? own.flatMap((s) => s.bookmarks) : [])].slice(0, seedLimit);
+  if (!seeds.length) fail('no seeds: give AO3 work URLs, or --from-saves after node fanfic.mjs saves ao3 <username>');
+  const seedUrls = new Set(seeds.map((s) => s.url));
+
+  // Only counts leave this function: who saved what is kept nowhere but the HTTP cache.
+  const tally = new Map();
+  const errors = [];
+  let usersSeen = 0;
+  for (const seed of seeds) {
+    let users;
+    try {
+      users = parseBookmarkers((await get(`${seed.url}/bookmarks`, { text: true, cacheDays: 7 })) ?? '').filter((u) => !ownUsers.has(u.toLowerCase())).slice(0, perSeed);
+    } catch (e) {
+      errors.push(`${seed.url}: ${e.message}`);
+      continue;
+    }
+    for (const user of users) {
+      let fics;
+      try {
+        ({ fics } = await ao3Bookmarks(user, 1, 7));
+      } catch (e) {
+        errors.push(`bookmarks of a reader of ${seed.url}: ${e.message}`);
+        continue;
+      }
+      usersSeen++;
+      for (const f of fics) {
+        if (seedUrls.has(f.url) || ownUrls.has(f.url)) continue;
+        const t = tally.get(f.url) ?? { fic: f, users: 0, via: new Set() };
+        t.users++;
+        t.via.add(seed.title ?? seed.url);
+        tally.set(f.url, t);
+      }
+    }
+  }
+  const ranked = [...tally.values()].filter((t) => langs.includes(t.fic.lang)).sort((a, b) => b.users - a.users || b.fic.kudos - a.fic.kudos);
+  const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms));
+  fics.sort((a, b) => b.co_saved_by - a.co_saved_by); // stable: preferred tags break ties
+  out({ reader: reader.name, mode, seeds: seeds.length, readers_looked_at: usersSeen, fics: fics.slice(0, 40), dropped, ...(errors.length ? { errors } : {}) });
+}
+
+switch (argv[0]) {
+  case 'settings': await settingsCmd(); break;
+  case 'set': await setCmd(); break;
+  case 'fandom': await fandomCmd(); break;
+  case 'tags': await tagsCmd(); break;
+  case 'scan': await scan(); break;
+  case 'saves': await saves(); break;
+  case 'similar': await similar(); break;
+  default: fail(USAGE);
+}

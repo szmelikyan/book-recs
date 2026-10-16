@@ -11849,8 +11849,12 @@
           "lang": "ru",
           "type": "fan",
           "status": "full",
-          "source_type": "telegram_post",
-          "evidence": "скриншот группы переводчиков от пользователя: в ветке книги финальный пост END"
+          "source_type": "web",
+          "evidence": "русская фандомная вики Priest: фанатский перевод с китайского завершён, 77 глав + экстры",
+          "chapters": {
+            "done": 77,
+            "total": 77
+          }
         }
       ],
       "added": "2026-10-15",
@@ -11865,7 +11869,15 @@
         "tag": "山河表里 | Shān Hé Biǎo Lǐ - priest",
         "checked": "2026-10-15"
       },
-      "updated": "2026-10-15"
+      "updated": "2026-10-15",
+      "lgbt": {
+        "value": true,
+        "reason": "в тексте любовная линия Чу Хуаня и Наньшаня"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Чу Хуань и Наньшань"
+      }
     },
     "shou-cong-zhi-dao": {
       "translations": [
@@ -12605,6 +12617,575 @@
         "reason": "Цзин Ци и Хэлянь И"
       },
       "updated": "2026-10-15"
+    },
+    "tai-sui": {
+      "translations": [
+        {
+          "found": "2026-10-15",
+          "checked": "2026-10-15",
+          "deleted": false,
+          "lang": "ru",
+          "type": "fan",
+          "status": "in_progress",
+          "source_type": "web",
+          "evidence": "в выдаче поисковика есть главы 81+ (в т.ч. 102) от второго переводчика; статус всего тайтла не подтверждён"
+        }
+      ],
+      "added": "2026-10-15",
+      "title_orig": "太岁",
+      "titles": {
+        "ru": "Тайсуй"
+      },
+      "author": "Priest",
+      "orig_lang": "zh",
+      "lgbt": {
+        "value": true,
+        "reason": "роман из раздела даньмэй: в тексте связь Си Пина и Чжи Сю"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "Си Пин и Чжи Сю"
+      },
+      "updated": "2026-10-15"
+    },
+    "project-hail-mary": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2023,
+          "years": "2021–2023",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Project Hail Mary",
+      "titles": {
+        "ru": "Проект «Аве Мария»",
+        "en": "Project Hail Mary"
+      },
+      "author": "Энди Вейер",
+      "orig_lang": "en",
+      "fantlab_work_id": 1303446,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Райланд Грейс и инопланетянин Рокки — дружба"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Райланд Грейс; Рокки — инопланетянин без человеческого пола"
+      },
+      "updated": "2026-10-16"
+    },
+    "enders-game": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2022,
+          "years": "2013–2022",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Ender's Game",
+      "titles": {
+        "ru": "Игра Эндера",
+        "en": "Ender's Game"
+      },
+      "author": "Орсон Скотт Кард",
+      "orig_lang": "en",
+      "fantlab_work_id": 4670,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Эндер, Валентина, Питер, Боевая школа"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Эндер Виггин"
+      },
+      "updated": "2026-10-16"
+    },
+    "blindsight": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ, Астрель-СПб",
+          "year": 2023,
+          "years": "2009–2023",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Blindsight",
+      "titles": {
+        "ru": "Ложная слепота",
+        "en": "Blindsight"
+      },
+      "author": "Питер Уоттс",
+      "orig_lang": "en",
+      "fantlab_work_id": 134421,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Сири Китон, экипаж «Тесея», Челси"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой-рассказчик один — Сири Китон"
+      },
+      "updated": "2026-10-16"
+    },
+    "red-rising": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука",
+          "year": 2026,
+          "years": "2015–2026",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Red Rising",
+      "titles": {
+        "ru": "Алое восстание",
+        "en": "Red Rising"
+      },
+      "author": "Пирс Браун",
+      "orig_lang": "en",
+      "fantlab_work_id": 518126,
+      "lgbt": {
+        "value": false,
+        "reason": "в первой книге нет ЛГБТ+-линий: Дэрроу, Эо, Мустанг"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Дэрроу; основная пара Дэрроу и Мустанг"
+      },
+      "updated": "2026-10-16"
+    },
+    "the-dispossessed": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2021,
+          "years": "2016–2021",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Dispossessed",
+      "titles": {
+        "ru": "Обделённые",
+        "en": "The Dispossessed"
+      },
+      "author": "Урсула К. Ле Гуин",
+      "orig_lang": "en",
+      "fantlab_work_id": 2055,
+      "updated": "2026-10-16"
+    },
+    "children-of-time": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2020,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Children of Time",
+      "titles": {
+        "ru": "Дети времени",
+        "en": "Children of Time"
+      },
+      "author": "Адриан Чайковски",
+      "orig_lang": "en",
+      "fantlab_work_id": 790882,
+      "updated": "2026-10-16"
+    },
+    "hyperion": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2018,
+          "years": "1995–2018",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Hyperion",
+      "titles": {
+        "ru": "Гиперион",
+        "en": "Hyperion"
+      },
+      "author": "Дэн Симмонс",
+      "orig_lang": "en",
+      "fantlab_work_id": 1,
+      "updated": "2026-10-16"
+    },
+    "a-fire-upon-the-deep": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2017,
+          "years": "2014–2017",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "A Fire Upon the Deep",
+      "titles": {
+        "ru": "Пламя над бездной",
+        "en": "A Fire Upon the Deep"
+      },
+      "author": "Вернор Виндж",
+      "orig_lang": "en",
+      "fantlab_work_id": 7019,
+      "updated": "2026-10-16"
+    },
+    "the-sparrow": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2023,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Sparrow",
+      "titles": {
+        "ru": "Птица малая",
+        "en": "The Sparrow"
+      },
+      "author": "Мэри Д. Расселл",
+      "orig_lang": "en",
+      "fantlab_work_id": 106768,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Эмилио Сандос — священник, пары в экспедиции гетеросексуальные; насилие над героем со стороны инопланетян не является ЛГБТ+-линией"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Эмилио Сандос"
+      },
+      "updated": "2026-10-16"
+    },
+    "enders-shadow": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Азбука, Азбука-Аттикус",
+          "year": 2015,
+          "years": "2001–2015",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Ender's Shadow",
+      "titles": {
+        "ru": "Тень Эндера",
+        "en": "Ender's Shadow"
+      },
+      "author": "Орсон Скотт Кард",
+      "orig_lang": "en",
+      "fantlab_work_id": 4676,
+      "updated": "2026-10-16"
+    },
+    "warriors-apprentice": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2019,
+          "years": "1995–2019",
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ, Neoclassic",
+          "year": 2025,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "The Warrior's Apprentice",
+      "titles": {
+        "ru": "Ученик воина",
+        "en": "The Warrior's Apprentice"
+      },
+      "author": "Лоис Макмастер Буджолд",
+      "orig_lang": "en",
+      "fantlab_work_id": 5024,
+      "lgbt": {
+        "value": true,
+        "reason": "в книге впервые появляется капитан Бел Торн — бетанский гермафродит, его гендер обсуждается в тексте"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Майлз Форкосиган"
+      },
+      "updated": "2026-10-16"
+    },
+    "dune": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ",
+          "year": 2021,
+          "years": "1999–2021",
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "АСТ, Neoclassic",
+          "year": 2023,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Dune",
+      "titles": {
+        "ru": "Дюна",
+        "en": "Dune"
+      },
+      "author": "Фрэнк Герберт",
+      "orig_lang": "en",
+      "fantlab_work_id": 4325,
+      "lgbt": {
+        "value": true,
+        "reason": "барон Харконнен в тексте явно желает юношей (сцена с Фейд-Раутой и рабом)"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главный герой один — Пол Атрейдес"
+      },
+      "updated": "2026-10-16"
+    },
+    "red-mars": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2016,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2026,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Red Mars",
+      "titles": {
+        "ru": "Красный Марс",
+        "en": "Red Mars"
+      },
+      "author": "Ким Стэнли Робинсон",
+      "orig_lang": "en",
+      "fantlab_work_id": 18286,
+      "updated": "2026-10-16"
+    },
+    "seveneves": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2017,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2026,
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Seveneves",
+      "titles": {
+        "ru": "Семиевие",
+        "en": "Seveneves"
+      },
+      "author": "Нил Стивенсон",
+      "orig_lang": "en",
+      "fantlab_work_id": 596111,
+      "updated": "2026-10-16"
+    },
+    "foundation": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо",
+          "year": 2022,
+          "years": "1999–2022",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "Foundation",
+      "titles": {
+        "ru": "Академия",
+        "en": "Foundation"
+      },
+      "author": "Айзек Азимов",
+      "orig_lang": "en",
+      "fantlab_work_id": 7,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Гэри Селдон, Сэлвор Хардин, Хобер Мэллоу"
+      },
+      "same_sex_leads": {
+        "value": true,
+        "reason": "сквозных героев нет; главные герои частей — мужчины (Селдон, Хардин, Мэллоу)"
+      },
+      "updated": "2026-10-16"
+    },
+    "ball-lightning": {
+      "translations": [
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2019,
+          "source_type": "fantlab"
+        },
+        {
+          "found": "2026-10-16",
+          "checked": "2026-10-16",
+          "deleted": false,
+          "lang": "ru",
+          "type": "official",
+          "status": "full",
+          "publisher": "Эксмо, Fanzon",
+          "year": 2025,
+          "years": "2024–2025",
+          "source_type": "fantlab"
+        }
+      ],
+      "added": "2026-10-16",
+      "title_orig": "球状闪电",
+      "titles": {
+        "ru": "Шаровая молния",
+        "en": "Ball Lightning"
+      },
+      "author": "Лю Цысинь",
+      "orig_lang": "zh",
+      "fantlab_work_id": 1014151,
+      "lgbt": {
+        "value": false,
+        "reason": "в тексте нет ЛГБТ+-линий: Чэнь, Линь Юнь, Дин И"
+      },
+      "same_sex_leads": {
+        "value": false,
+        "reason": "главные герои — Чэнь (мужчина) и Линь Юнь (женщина)"
+      },
+      "updated": "2026-10-16"
     }
   }
 }

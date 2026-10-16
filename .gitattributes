@@ -1,0 +1,2 @@
+data/books.json merge=books-json
+data/fandoms.json merge=books-json

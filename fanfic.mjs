@@ -74,7 +74,7 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { get, reachable, useBridge, httpStats } from './lib/http.mjs';
+import { get, reachable, useBridge, standbyBridge, httpStats } from './lib/http.mjs';
 import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
@@ -654,7 +654,12 @@ async function scan() {
   if (opts.site !== 'author.today' && !opts.offline) {
     // Always the script first; --browser only says where to go if AO3 does not let it in.
     const direct = await reachable(`${AO3}/works`);
-    if (direct === true) opts.browser = false;
+    // The script lets in: read directly, but keep the browser ready in case AO3 starts refusing mid-scan.
+    if (direct === true && opts.browser) {
+      bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
+      standbyBridge(new URL(AO3).host, bridge);
+      opts.browser = false;
+    }
     if (direct !== true && opts.browser) process.stderr.write(`[scan] AO3 does not let the script in (${direct}) — through the browser\n`);
     if (opts.browser) {
       bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
@@ -841,10 +846,13 @@ async function commentsCmd() {
   if (!settings.comments) fail('ask the reader first what matters in comments: set comments_ooc_max <N|""> and set comments_watch "<in_character,plot_good,plot_bad>" (modes/fanfic.md)');
   const max = settings.comments.ooc_max ?? Infinity;
   let bridge = null;
-  if (flag('--browser') && (await reachable(`${AO3}/works`)) !== true) {
+  if (flag('--browser')) {
     bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
-    useBridge(new URL(AO3).host, bridge);
-    if (!(await bridge.connected(10 * 60000))) { bridge.close(); fail('no AO3 tab connected'); }
+    if ((await reachable(`${AO3}/works`)) === true) standbyBridge(new URL(AO3).host, bridge);
+    else {
+      useBridge(new URL(AO3).host, bridge);
+      if (!(await bridge.connected(10 * 60000))) { bridge.close(); fail('no AO3 tab connected'); }
+    }
   }
   const fics = JSON.parse(await readFile(file, 'utf8'));
   const kept = [];

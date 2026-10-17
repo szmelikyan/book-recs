@@ -25,6 +25,9 @@
 //                        [--ao3 "<exact AO3 tag>"] [--at "<Author.Today tag>"] [--mode ru|ru+en] [--pages N]
 //                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full]
 //                        [--site ao3|author.today]   only this site (e.g. while the other one is down)
+//                        [--browser]   AO3 through the reader's browser: first scan stops at once when AO3 does not
+//                                      let the script in; then rerun with --browser and run `browser-snippet` in an AO3 tab
+//   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
 //   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
 //   node fanfic.mjs check <fics.json | ->                          fics found by hand (web search on ficbook, FanFiction.net...) through
 //                                                                  the same filters as scan, by whatever is known of them:
@@ -58,7 +61,8 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { get } from './lib/http.mjs';
+import { get, reachable, useBridge } from './lib/http.mjs';
+import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
 import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics } from './lib/fanfic.mjs';
@@ -538,6 +542,7 @@ async function scan() {
     text: option('--text'),
     author: option('--author'),
     site: option('--site'),
+    browser: flag('--browser'),
   };
   if (opts.site && !['ao3', 'author.today'].includes(opts.site)) fail('--site ao3|author.today');
   const scans = await readJson(SCANS_FILE, { sources: {}, found: {} });
@@ -566,6 +571,17 @@ async function scan() {
   const settings = await loadSettings();
   const { mode, langs } = await modeLangs(option('--mode'), settings);
   const query = argv.slice(1).join(' ').trim();
+  // AO3 first by the script; if it does not let the script in, say so at once (no hour of retries) — then --browser.
+  let bridge = null;
+  if (opts.site !== 'author.today') {
+    if (opts.browser) {
+      bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
+      useBridge(new URL(AO3).host, bridge);
+    } else {
+      const ok = await reachable(`${AO3}/works`);
+      if (ok !== true) fail(`AO3 does not let the script in (${ok}). Rerun the scan with --browser and run "node fanfic.mjs browser-snippet" in an AO3 tab of the reader's Chrome (modes/fanfic.md)`);
+    }
+  }
   const saved = savedSet(await readerSaves());
   const base = { ...opts, langs, settings: settings ?? blank(), saved, state };
   let searches;
@@ -581,6 +597,7 @@ async function scan() {
     if (settings.originals) searches.push(await scanOne(null, { ...base, originals: true }));
     if (opts.site !== 'author.today') for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
   }
+  bridge?.close();
   await mkdir(reader.dir, { recursive: true });
   await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
   // A fic found both in a fandom and by its author is shown once, where it came first.
@@ -768,6 +785,7 @@ switch (argv[0]) {
   case 'saves': await saves(); break;
   case 'read-list': await readList(); break;
   case 'check': await check(); break;
+  case 'browser-snippet': process.stdout.write(browserLoop() + '\n'); break;
   case 'similar': await similar(); break;
   default: fail(USAGE);
 }

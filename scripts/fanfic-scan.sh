@@ -4,6 +4,8 @@
 # `node fanfic.mjs browser-snippet`). Each part is saved as soon as it is done: <reader dir>/scans/<date>-<part>.json.
 # Usage: scripts/fanfic-scan.sh [--reader <name>]   (for cron: NODE=/full/path/to/node)
 cd "$(dirname "$0")/.." || exit 1
+# Keep the Mac awake for the whole scan (idle and system sleep; on battery only idle sleep can be held).
+if [[ -z $FANFIC_AWAKE ]] && command -v caffeinate >/dev/null; then FANFIC_AWAKE=1 exec caffeinate -i -s "$0" "$@"; fi
 NODE=${NODE:-node}
 day=$(date +%F)
 out=$($NODE --input-type=module -e 'import { takeReader } from "./lib/paths.mjs"; console.log(takeReader(process.argv.slice(1)).dir)' -- "$@")/scans

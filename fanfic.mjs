@@ -885,7 +885,12 @@ async function commentsCmd() {
     (sig.ooc > max ? dropped : kept).push({ ...f, comment_signals: sig });
   }
   bridge?.close();
-  out({ reader: reader.name, ooc_max: Number.isFinite(max) ? max : null, watch: settings.comments.watch ?? [], checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
+  // Praise the reader cares about lifts a fic: the more of it, the higher; complaints about the plot pull it down.
+  const watch = settings.comments.watch ?? [];
+  const score = (f) => (f.comment_signals ? watch.filter((k) => k !== 'plot_bad' && k !== 'ooc').reduce((n, k) => n + (f.comment_signals[k] ?? 0), 0) - (watch.includes('plot_bad') ? f.comment_signals.plot_bad ?? 0 : 0) : 0);
+  kept.forEach((f) => (f.praise = score(f)));
+  kept.sort((x, y) => y.praise - x.praise);
+  out({ reader: reader.name, ooc_max: Number.isFinite(max) ? max : null, watch, checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
 }
 
 /** Pages the reader saved from a site (likes, library, lists): kept as they are in sources/, every fic on them marked read. */

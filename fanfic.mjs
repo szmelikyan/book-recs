@@ -32,6 +32,10 @@
 //                                      pairings, and Author.Today), then gen, then followed authors — most wanted first
 //                        [--offline]   only pages already in the cache — what a stopped scan had read (no state is saved)
 //                        [--wait-browser N]   with --browser: give up when no tab connects in N minutes (default 10)
+//   node fanfic.mjs comments <fics.json> [--browser] [--pages N]   readers' comments on AO3 fics: counts of what they praise or
+//                                                                  criticise (OOC, in character, plot); more OOC mentions than
+//                                                                  the reader's comments_ooc_max (default 2) drop the fic
+//   node fanfic.mjs set comments_ooc_max <N>
 //   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
 //   node fanfic.mjs history ao3 <user> --browser                   the reader's AO3 history (logged in, so through the browser)
 //                                                                  → sources/; scans then mark fics they opened ("opened": date)
@@ -72,7 +76,7 @@ import { get, reachable, useBridge, httpStats } from './lib/http.mjs';
 import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics, ao3PageTag, isAo3List } from './lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics, ao3PageTag, isAo3List, parseAo3Comments, commentSignals } from './lib/fanfic.mjs';
 
 const AO3 = 'https://archiveofourown.org';
 const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
@@ -225,6 +229,12 @@ async function setCmd() {
       if (fandom || !['ru', 'ru+en'].includes(value)) fail('set mode ru|ru+en (not per fandom)');
       s.mode = value;
       break;
+    case 'comments_ooc_max': {
+      const n = Number(value);
+      if (fandom || !Number.isInteger(n) || n < 0) fail('set comments_ooc_max <whole number> (not per fandom)');
+      s.comments_ooc_max = n;
+      break;
+    }
     case 'ao3_user':
       if (fandom || !value) fail('set ao3_user <login> (not per fandom)');
       s.ao3_user = value;
@@ -805,6 +815,50 @@ async function check() {
   out({ reader: reader.name, checked: given.length, passed: kept.length, fics: kept.map((f) => ({ ...f, unknown: unknown(given.find((g) => g.url === f.url)) })), dropped });
 }
 
+/**
+ * Comments readers left on AO3 fics (the work page with comments, newest first; --pages N pages of them, default 2):
+ * how many mention a character out of character, in character, a good or a bad plot. Names are not kept.
+ * A fic with more OOC mentions than comments_ooc_max is dropped; the rest come back with their signals for the evaluation.
+ */
+async function commentsCmd() {
+  const file = argv[1];
+  if (!file) fail(USAGE);
+  const pages = Math.max(1, Number(option('--pages') ?? 2));
+  const settings = (await loadSettings()) ?? blank();
+  const max = settings.comments_ooc_max ?? 2;
+  let bridge = null;
+  if (flag('--browser') && (await reachable(`${AO3}/works`)) !== true) {
+    bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
+    useBridge(new URL(AO3).host, bridge);
+    if (!(await bridge.connected(10 * 60000))) { bridge.close(); fail('no AO3 tab connected'); }
+  }
+  const fics = JSON.parse(await readFile(file, 'utf8'));
+  const kept = [];
+  const dropped = [];
+  const errors = [];
+  for (const f of fics) {
+    if (!/archiveofourown\.org\/works\/\d+/.test(f.url ?? '')) { kept.push({ ...f, comment_signals: null }); continue; }
+    const all = [];
+    try {
+      for (let p = 1; p <= pages; p++) {
+        const html = await get(`${f.url}?show_comments=true&view_adult=true&page=${p}`, { text: true, cacheDays: 7 });
+        if (html === null) break;
+        const page = parseAo3Comments(html);
+        all.push(...page);
+        if (!html.includes(`page=${p + 1}`)) break;
+      }
+    } catch (e) {
+      errors.push({ title: f.title, url: f.url, error: e.message.replace(/\s*https?:\/\/\S+/, '') });
+      kept.push({ ...f, comment_signals: null });
+      continue;
+    }
+    const sig = commentSignals(all);
+    (sig.ooc > max ? dropped : kept).push({ ...f, comment_signals: sig });
+  }
+  bridge?.close();
+  out({ reader: reader.name, ooc_max: max, checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
+}
+
 /** Pages the reader saved from a site (likes, library, lists): kept as they are in sources/, every fic on them marked read. */
 async function readList() {
   const files = argv.slice(1);
@@ -898,6 +952,7 @@ switch (argv[0]) {
   case 'read-list': await readList(); break;
   case 'check': await check(); break;
   case 'history': await history(); break;
+  case 'comments': await commentsCmd(); break;
   case 'browser-snippet': process.stdout.write(browserLoop() + '\n'); break;
   case 'similar': await similar(); break;
   default: fail(USAGE);

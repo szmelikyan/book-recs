@@ -341,3 +341,15 @@ test('"=Polyam": a relationship of three or more names', () => {
   assert.deepEqual(matchTags(trio, { exclude: ['=Polyam'] }).excluded_by, ['=Polyam']);
   assert.deepEqual(matchTags(pair, { exclude: ['=Polyam'] }).excluded_by, []);
 });
+
+test('comment signals: OOC, in character, plot — counted per comment', async () => {
+  const { commentSignals, parseAo3Comments } = await import('../lib/fanfic.mjs');
+  const html = '<blockquote class="userstuff"><p>Loved it but Dokja felt really OOC here</p></blockquote><blockquote class="userstuff"><p>Joonghyuk is so in character!! and the plot is so well paced</p></blockquote><blockquote class="userstuff"><p>Му Цин тут совсем не похож на себя, ООС</p></blockquote>';
+  const c = parseAo3Comments(html);
+  assert.equal(c.length, 3);
+  const s = commentSignals(c);
+  assert.equal(s.ooc, 2);
+  assert.equal(s.in_character, 1);
+  assert.equal(s.plot_good, 1);
+  assert.equal(commentSignals(['Хороший фик, но ООС']).ooc, 1, 'ООС in Cyrillic');
+});

@@ -71,7 +71,7 @@ import { get, reachable, useBridge, httpStats } from './lib/http.mjs';
 import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics, ao3PageTag } from './lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics, ao3PageTag, isAo3List } from './lib/fanfic.mjs';
 
 const AO3 = 'https://archiveofourown.org';
 const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
@@ -363,7 +363,11 @@ async function ao3Tag(query, given, originals) {
   return own ? { tag: own.tag, from: 'data/fandoms.json', works: own.works } : { tag: query, from: 'as given (any AO3 tag: fandom, pairing, trope)' };
 }
 
-const readPages = (pageUrl, parse, perPage, opts) => readListPages((p) => get(pageUrl(p), { text: true, cacheDays: 1 }), parse, perPage, opts);
+// AO3 lists must be lists: a maintenance page is retried, never taken for an empty last page.
+const readPages = (pageUrl, parse, perPage, opts) => readListPages((p) => {
+  const url = pageUrl(p);
+  return get(url, { text: true, cacheDays: 1, ...(url.startsWith(AO3) ? { valid: isAo3List } : {}) });
+}, parse, perPage, opts);
 
 async function scanAo3(tag, lang, { require, exclude, text, pages, since, sc, pairingOnServer }) {
   const params = new URLSearchParams({ 'work_search[language_id]': lang, 'work_search[sort_column]': since ? 'revised_at' : 'kudos_count' });
@@ -683,7 +687,7 @@ async function scan() {
 async function ao3Bookmarks(user, pages, cacheDays) {
   const fics = [];
   for (let p = 1; p <= pages; p++) {
-    const html = await get(`${AO3}/users/${encodeURIComponent(user)}/bookmarks?page=${p}`, { text: true, cacheDays });
+    const html = await get(`${AO3}/users/${encodeURIComponent(user)}/bookmarks?page=${p}`, { text: true, cacheDays, valid: isAo3List });
     if (html === null) return { error: `no AO3 user "${user}"`, fics };
     fics.push(...parseAo3(html));
     if ((html.match(/<li id="bookmark_\d+"/g) ?? []).length < 20) break;
@@ -724,7 +728,7 @@ async function history() {
   let error = null;
   try {
     for (let p = 1; ; p++) {
-      const html = await get(`${AO3}/users/${encodeURIComponent(user)}/readings?page=${p}`, { text: true });
+      const html = await get(`${AO3}/users/${encodeURIComponent(user)}/readings?page=${p}`, { text: true, valid: isAo3List });
       if (html === null) { error = `no AO3 user "${user}"`; break; }
       if (!/Hi, /.test(html)) { error = 'not logged in on AO3 in this browser — history is private'; break; }
       const page = parseAo3(html);

@@ -326,3 +326,11 @@ test('AO3 page tag: a synonym tag shows its canonical one', async () => {
   assert.equal(ao3PageTag('<h2 class="heading">1 Work in <a class="tag" href="/tags/y">Ivan/Till (Alien Stage)</a></h2>'), 'Ivan/Till (Alien Stage)');
   assert.equal(ao3PageTag('<html></html>'), null);
 });
+
+test('AO3 list pages: a list (even empty) yes, a maintenance page no', async () => {
+  const { isAo3List } = await import('../lib/fanfic.mjs');
+  assert.equal(isAo3List('<ol class="work index group">'), true);
+  assert.equal(isAo3List('<ol class="reading work index group">'), true);
+  assert.equal(isAo3List('<h2 class="heading">\n 0 Works in <a class="tag">X</a></h2>'), true);
+  assert.equal(isAo3List('<p>A non-profit, non-commercial archive for transformative fanworks</p>'), false);
+});

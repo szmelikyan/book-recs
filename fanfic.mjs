@@ -28,7 +28,12 @@
 //                        [--site ao3|author.today]   only this site (e.g. while the other one is down)
 //                        [--browser]   AO3 through the reader's browser: first scan stops at once when AO3 does not
 //                                      let the script in; then rerun with --browser and run `browser-snippet` in an AO3 tab
+//                        [--part pairings|gen|authors]   one part of the full scan: the wanted pairings (and fandoms without
+//                                      pairings, and Author.Today), then gen, then followed authors — most wanted first
+//                        [--wait-browser N]   with --browser: give up when no tab connects in N minutes (default 10)
 //   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
+//   node fanfic.mjs history ao3 <user> --browser                   the reader's AO3 history (logged in, so through the browser)
+//                                                                  → sources/; scans then mark fics they opened ("opened": date)
 //   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
 //   node fanfic.mjs check <fics.json | ->                          fics found by hand (web search on ficbook, FanFiction.net...) through
 //                                                                  the same filters as scan, by whatever is known of them:
@@ -512,7 +517,7 @@ async function scanAuthor(name, { flags, langs, settings, saved, state }) {
 }
 
 /** One search: a fandom (or any tag), or originals. */
-async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings, saved, state, site }) {
+async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings, saved, state, site, part }) {
   const sc = { ...scanDefaults(settings, [query]), ...flags };
   // "all": every page there is — at 5 s a page on AO3 a big fandom takes an hour or more.
   const pages = sc.pages === 'all' ? Infinity : Math.max(1, sc.pages ?? 1);
@@ -524,7 +529,9 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
   // Wanted pairings go to AO3 one search each (AO3 requires all given tags, so they cannot share one):
   // only fics with that pairing come back, never the whole fandom.
   // With with_gen, one more search: the fandom's gen fics (AO3 category tag "Gen").
-  const pairingRuns = tags.relationships.length ? [...tags.relationships, ...(tags.with_gen ? ['Gen'] : [])] : [null];
+  const allRuns = tags.relationships.length ? [...tags.relationships, ...(tags.with_gen ? ['Gen'] : [])] : [null];
+  // --part: pairings (and a fandom searched whole) first, gen after.
+  const pairingRuns = !part ? allRuns : part === 'gen' ? allRuns.filter((r) => r === 'Gen') : allRuns.filter((r) => r !== 'Gen');
 
   const sources = [];
   const found = [];
@@ -552,7 +559,8 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
       }
     }
   }
-  if (site === 'ao3') sources.push({ site: 'author.today', skipped: '--site ao3' });
+  if (part === 'gen') sources.push({ site: 'author.today', skipped: 'read with --part pairings' });
+  else if (site === 'ao3') sources.push({ site: 'author.today', skipped: '--site ao3' });
   else if (atTag) await run({ site: 'author.today', tag: atTag, note: 'tags matched in genres and summary — approximate' }, ['author.today', atTag], (since) => scanAt(atTag, { text, originals, pages, since }));
   else sources.push({ site: 'author.today', skipped: originals ? 'originals there need a Russian tag — pass --at' : 'query is not in Cyrillic — pass the Russian tag with --at' });
   // A fic with two wanted pairings comes back from both searches.
@@ -580,7 +588,10 @@ async function scan() {
     author: option('--author'),
     site: option('--site'),
     browser: flag('--browser'),
+    part: option('--part'),
+    waitBrowser: Number(option('--wait-browser') ?? 10),
   };
+  if (opts.part && !['pairings', 'gen', 'authors'].includes(opts.part)) fail('--part pairings|gen|authors');
   if (opts.site && !['ao3', 'author.today'].includes(opts.site)) fail('--site ao3|author.today');
   const scans = await readJson(SCANS_FILE, { sources: {}, found: {} });
   const state = { full: flag('--full'), sources: scans.sources, found: scans.found };
@@ -611,11 +622,19 @@ async function scan() {
   // AO3 first by the script; if it does not let the script in, say so at once (no hour of retries) — then --browser.
   let bridge = null;
   if (opts.site !== 'author.today') {
+    // Always the script first; --browser only says where to go if AO3 does not let it in.
+    const direct = await reachable(`${AO3}/works`);
+    if (direct === true) opts.browser = false;
+    if (direct !== true && opts.browser) process.stderr.write(`[scan] AO3 does not let the script in (${direct}) — through the browser\n`);
     if (opts.browser) {
       bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
       useBridge(new URL(AO3).host, bridge);
+      if (!(await bridge.connected(opts.waitBrowser * 60000))) {
+        bridge.close();
+        fail(`no AO3 tab connected in ${opts.waitBrowser} min — open https://archiveofourown.org in the reader's Chrome and run "node fanfic.mjs browser-snippet" there`);
+      }
     } else {
-      const ok = await reachable(`${AO3}/works`);
+      const ok = direct;
       if (ok !== true) fail(`AO3 does not let the script in (${ok}). Rerun the scan with --browser and run "node fanfic.mjs browser-snippet" in an AO3 tab of the reader's Chrome (modes/fanfic.md)`);
     }
   }
@@ -630,14 +649,19 @@ async function scan() {
     if (!settings) fail('no fanfic settings yet — run node fanfic.mjs settings and ask the reader first (modes/fanfic.md)');
     if (!settings.fandoms.length && !settings.originals && !settings.authors?.length) fail('no fandoms, authors or originals — fandom add "<fandom>", author add "<name>" or set originals yes');
     searches = [];
-    for (const f of settings.fandoms) searches.push(await scanOne(f, base));
-    if (settings.originals) searches.push(await scanOne(null, { ...base, originals: true }));
-    if (opts.site !== 'author.today') for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
+    if (opts.part !== 'authors') {
+      for (const f of settings.fandoms) searches.push(await scanOne(f, base));
+      if (settings.originals && opts.part !== 'gen') searches.push(await scanOne(null, { ...base, originals: true }));
+    }
+    if (opts.site !== 'author.today' && (!opts.part || opts.part === 'authors')) for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
   }
   bridge?.close();
   await keepKudosed(settings);
   await mkdir(reader.dir, { recursive: true });
   await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
+  // Fics the reader opened on AO3 (history): marked, neither read nor dropped — only a kudos counts.
+  const opened = await historyMap();
+  for (const sr of searches) for (const f of sr.fics) if (opened.has(f.url)) f.opened = opened.get(f.url) || true;
   // A fic found both in a fandom and by its author is shown once, where it came first.
   const shown = new Set();
   for (const s of searches) s.fics = s.fics.filter((f) => !shown.has(f.url) && shown.add(f.url));
@@ -678,6 +702,43 @@ async function saves() {
   const s = (await loadSettings()) ?? blank();
   if (!s.ao3_user) await saveSettings({ ...s, ao3_user: user });
   out({ reader: reader.name, saved: path.relative(ROOT, file), taste: tasteSummary(fics) });
+}
+
+/** url → last visited, from the reader's saved AO3 history (sources/ao3-history-*.json). */
+async function historyMap() {
+  const files = (await readdir(SOURCES).catch(() => [])).filter((f) => /^ao3-history-.+\.json$/.test(f));
+  const all = await Promise.all(files.map((f) => readJson(path.join(SOURCES, f), { fics: [] })));
+  return new Map(all.flatMap((h) => h.fics.map((f) => [f.url, f.visited ?? null])));
+}
+
+/** The reader's AO3 history (/users/<user>/readings) — visible only logged in, so through their browser. */
+async function history() {
+  const [, site, user] = argv;
+  if (site !== 'ao3' || !user || !flag('--browser')) fail('usage: node fanfic.mjs history ao3 <user> --browser');
+  const bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
+  useBridge(new URL(AO3).host, bridge);
+  if (!(await bridge.connected(Number(option('--wait-browser') ?? 10) * 60000))) { bridge.close(); fail('no AO3 tab connected — run "node fanfic.mjs browser-snippet" in an AO3 tab'); }
+  const fics = [];
+  let error = null;
+  try {
+    for (let p = 1; ; p++) {
+      const html = await get(`${AO3}/users/${encodeURIComponent(user)}/readings?page=${p}`, { text: true });
+      if (html === null) { error = `no AO3 user "${user}"`; break; }
+      if (!/Hi, /.test(html)) { error = 'not logged in on AO3 in this browser — history is private'; break; }
+      const page = parseAo3(html);
+      fics.push(...page);
+      if (page.length < 20) break;
+    }
+  } catch (e) {
+    error = `stopped: ${e.message.replace(/\s*https?:\/\/\S+/, '')}`;
+  }
+  bridge.close();
+  if (!fics.length) fail(error ?? 'empty history');
+  const file = path.join(SOURCES, `ao3-history-${user}.json`);
+  await mkdir(SOURCES, { recursive: true });
+  // Kept whole, as the reader's data; it marks fics as opened, never as read or liked.
+  await writeFile(file, JSON.stringify({ site: 'ao3', user, fetched: today(), complete: !error, fics }, null, 1) + '\n');
+  out({ reader: reader.name, saved: path.relative(ROOT, file), fics: fics.length, ...(error ? { error } : {}) });
 }
 
 /** Links and titles of the reader's saved fics. */
@@ -826,6 +887,7 @@ switch (argv[0]) {
   case 'saves': await saves(); break;
   case 'read-list': await readList(); break;
   case 'check': await check(); break;
+  case 'history': await history(); break;
   case 'browser-snippet': process.stdout.write(browserLoop() + '\n'); break;
   case 'similar': await similar(); break;
   default: fail(USAGE);

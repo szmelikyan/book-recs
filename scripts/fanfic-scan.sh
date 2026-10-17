@@ -1,0 +1,15 @@
+#!/bin/zsh
+# The full fanfic scan in parts, most wanted first: the wanted pairings (and Author.Today), then gen, then followed authors.
+# AO3 is tried by the script first; if it does not let the script in, through the reader's browser (an AO3 tab running
+# `node fanfic.mjs browser-snippet`). Each part is saved as soon as it is done: <reader dir>/scans/<date>-<part>.json.
+# Usage: scripts/fanfic-scan.sh [--reader <name>]   (for cron: NODE=/full/path/to/node)
+cd "$(dirname "$0")/.." || exit 1
+NODE=${NODE:-node}
+day=$(date +%F)
+out=$($NODE --input-type=module -e 'import { takeReader } from "./lib/paths.mjs"; console.log(takeReader(process.argv.slice(1)).dir)' -- "$@")/scans
+mkdir -p $out
+for part in pairings gen authors; do
+  echo "$(date '+%F %T') $part"
+  $NODE fanfic.mjs scan --part $part --browser "$@" > $out/$day-$part.json 2> $out/$day-$part.log
+  echo "$(date '+%F %T') $part done, exit $?"
+done

@@ -415,6 +415,19 @@ function sinceFor(state, key) {
  * The list page shows the last 50 accounts only: a fic with more kudos cannot be checked this way (`kudos_unchecked`).
  */
 const KUDOS_PAGE = 50;
+// Kudos means read and liked: fics found with the reader's kudos are kept as a taste source, like bookmarks.
+const kudosed = [];
+
+async function keepKudosed(settings) {
+  if (!kudosed.length || !settings?.ao3_user) return;
+  const file = path.join(SOURCES, `ao3-kudos-${settings.ao3_user}.json`);
+  const old = await readJson(file, { site: 'ao3', user: settings.ao3_user, fics: [] });
+  const urls = new Set(old.fics.map((f) => f.url));
+  old.fics.push(...kudosed.filter((f) => !urls.has(f.url)).map(({ excluded_by, missing, preferred, category_ok, pairing_ok, _server, _server_pairing, _with_gen, verdict, ...f }) => ({ ...f, found: today() })));
+  old.updated = today();
+  await mkdir(SOURCES, { recursive: true });
+  await writeFile(file, JSON.stringify(old, null, 1) + '\n');
+}
 async function dropKudosed(fics, dropped, settings) {
   const user = settings?.ao3_user?.toLowerCase();
   if (!user) return fics;
@@ -429,7 +442,10 @@ async function dropKudosed(fics, dropped, settings) {
       } catch {}
       if (users === null) dropped.kudos_unchecked = (dropped.kudos_unchecked ?? 0) + 1;
     }
-    if (users?.has(user)) dropped.kudos.push({ title: f.title, url: f.url });
+    if (users?.has(user)) {
+      dropped.kudos.push({ title: f.title, url: f.url });
+      kudosed.push(f);
+    }
     else kept.push(f);
   }
   return kept;
@@ -619,6 +635,7 @@ async function scan() {
     if (opts.site !== 'author.today') for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
   }
   bridge?.close();
+  await keepKudosed(settings);
   await mkdir(reader.dir, { recursive: true });
   await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
   // A fic found both in a fandom and by its author is shown once, where it came first.
@@ -666,10 +683,11 @@ async function saves() {
 /** Links and titles of the reader's saved fics. */
 const savedSet = (saves) => new Set(saves.flatMap((s) => s.bookmarks.flatMap((b) => [b.url, norm(b.title)])));
 
+/** The reader's saved fics: AO3 bookmarks, and fics with their kudos (read and liked). */
 async function readerSaves() {
-  const files = (await readdir(SOURCES).catch(() => [])).filter((f) => /^ao3-bookmarks-.+\.json$/.test(f));
+  const files = (await readdir(SOURCES).catch(() => [])).filter((f) => /^ao3-(bookmarks|kudos)-.+\.json$/.test(f));
   const all = await Promise.all(files.map((f) => readJson(path.join(SOURCES, f), null)));
-  return all.filter(Boolean);
+  return all.filter(Boolean).map((s) => ({ ...s, bookmarks: s.bookmarks ?? s.fics ?? [] }));
 }
 
 /**
@@ -705,6 +723,7 @@ async function check() {
     results.push(...r.fics);
   }
   const kept = await dropKudosed(results, dropped, settings);
+  await keepKudosed(settings);
   const unknown = (f) => [
     ...(f.tags?.length ? [] : ['tags']),
     ...(f.status ? [] : ['status']),
@@ -793,6 +812,7 @@ async function similar() {
   const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms), savedSet(own), settings.blocked_authors);
   fics.sort((a, b) => b.co_saved_by - a.co_saved_by); // stable: preferred tags break ties
   const top = (await dropKudosed(fics.slice(0, 60), dropped, settings)).slice(0, 40);
+  await keepKudosed(settings);
   out({ reader: reader.name, mode, seeds: seeds.length, readers_looked_at: usersSeen, fics: top, dropped, ...(errors.length ? { errors } : {}) });
 }
 

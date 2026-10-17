@@ -353,3 +353,34 @@ test('comment signals: OOC, in character, plot — counted per comment', async (
   assert.equal(s.plot_good, 1);
   assert.equal(commentSignals(['Хороший фик, но ООС']).ooc, 1, 'ООС in Cyrillic');
 });
+
+test('comment signals: lore — the world does not work like that', async () => {
+  const { commentSignals } = await import('../lib/fanfic.mjs');
+  const s = commentSignals([
+    "Cute, but that's not how ascension works in canon",
+    'Мило, но в каноне так не работает',
+    'Автор переврал лор',
+    'This works so well, loved it',
+    'Работает на все сто, спасибо!',
+  ]);
+  assert.equal(s.lore, 3);
+  // Said softly — still a complaint about the world.
+  const soft = commentSignals([
+    "I don't think that's quite how curses work, but I loved it",
+    "Not sure that's how ascension works? Still cute",
+    'The author took some liberties with the lore',
+    'Кажется, в каноне это было немного иначе, но мне понравилось',
+    'Насколько я помню, по канону боги так не могут',
+    'Матчасть тут слегка спорная, но читается легко',
+    'Вольное обращение с каноном, но мило',
+  ]);
+  assert.equal(soft.lore, 7);
+  // A character unlike themselves is OOC, not lore; praise is neither.
+  const not = commentSignals([
+    'In canon he would never say that',
+    'В каноне он бы так не поступил',
+    'Как же хорошо всё работает в этой истории',
+    'The worldbuilding is gorgeous',
+  ]);
+  assert.equal(not.lore, 0);
+});

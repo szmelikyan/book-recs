@@ -37,6 +37,7 @@
 //                                                                  matters to them in comments (asked first, see ONBOARDING)
 //                                                                  fics from other sites bring their comments as "comments": [texts]
 //   node fanfic.mjs set comments_ooc_max <N>                       more OOC mentions than N drop a fic ("" — OOC in comments does not drop)
+//   node fanfic.mjs set comments_lore_max <N>                      more "that's not how this world works" comments than N drop a fic ("" — never)
 //   node fanfic.mjs set comments_watch "in_character,plot_good,plot_bad"   what to weigh in the evaluation ("" — nothing)
 //   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
 //   node fanfic.mjs history ao3 <user> --browser                   the reader's AO3 history (logged in, so through the browser)
@@ -193,7 +194,7 @@ const ONBOARDING = [
   'status: only finished (full), only being written (in_progress) or both (any) → set status',
   'gen or pairing; if pairing — which categories (set categories) and, per fandom, which pairings (set relationships --fandom); with pairings set — gen of the fandom too? (set with_gen yes|no, general or --fandom)',
   'crossovers: include them, exclude them, or only crossovers → set crossovers include|exclude|only (general or --fandom)',
-  'before the comments step of an evaluation: what matters in readers\' comments — drop a fic when they call characters OOC more than N times (set comments_ooc_max N, or "" for never)? what to weigh: in_character, plot_good, plot_bad (set comments_watch "...")',
+  'before the comments step of an evaluation: what matters in readers\' comments — drop a fic when they call characters OOC more than N times (set comments_ooc_max N, or "" for never)? when they say the world does not work like that more than N times (set comments_lore_max N, or "")? what to weigh: in_character, plot_good, plot_bad (set comments_watch "...")',
   'always last, answering is optional: ratings (gen has them too), size (set min_words / max_words), pages; per fandom too',
 ];
 
@@ -239,11 +240,18 @@ async function setCmd() {
       s.comments = { ...(s.comments ?? {}), ooc_max: n };
       break;
     }
+    case 'comments_lore_max': {
+      if (fandom) fail('comments_lore_max is not per fandom');
+      const n = value === '' ? null : Number(value);
+      if (n !== null && (!Number.isInteger(n) || n < 0)) fail('set comments_lore_max <whole number> or ""');
+      s.comments = { ooc_max: null, ...(s.comments ?? {}), lore_max: n };
+      break;
+    }
     case 'comments_watch': {
       if (fandom) fail('comments_watch is not per fandom');
       const w = list(value);
-      const bad = w.filter((x) => !['ooc', 'in_character', 'plot_good', 'plot_bad'].includes(x));
-      if (bad.length) fail(`unknown ${bad.join(', ')} — ooc, in_character, plot_good, plot_bad`);
+      const bad = w.filter((x) => !['ooc', 'lore', 'in_character', 'plot_good', 'plot_bad'].includes(x));
+      if (bad.length) fail(`unknown ${bad.join(', ')} — ooc, lore, in_character, plot_good, plot_bad`);
       s.comments = { ooc_max: null, ...(s.comments ?? {}), watch: w };
       break;
     }
@@ -834,8 +842,9 @@ async function check() {
 
 /**
  * Comments readers left on AO3 fics (the work page with comments, newest first; --pages N pages of them, default 2):
- * how many mention a character out of character, in character, a good or a bad plot. Names are not kept.
- * A fic with more OOC mentions than comments_ooc_max is dropped; the rest come back with their signals for the evaluation.
+ * how many mention a character out of character, a world that does not work like the canon's, in character, a good or a bad plot.
+ * Names are not kept. A fic with more OOC mentions than comments_ooc_max, or more lore complaints than comments_lore_max,
+ * is dropped; the rest come back with their signals for the evaluation.
  */
 async function commentsCmd() {
   const file = argv[1];
@@ -845,6 +854,8 @@ async function commentsCmd() {
   // What matters in comments is the reader's own answer — never a default.
   if (!settings.comments) fail('ask the reader first what matters in comments: set comments_ooc_max <N|""> and set comments_watch "<in_character,plot_good,plot_bad>" (modes/fanfic.md)');
   const max = settings.comments.ooc_max ?? Infinity;
+  const loreMax = settings.comments.lore_max ?? Infinity;
+  const drops = (sig) => sig.ooc > max || sig.lore > loreMax;
   let bridge = null;
   if (flag('--browser')) {
     bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
@@ -863,7 +874,7 @@ async function commentsCmd() {
     if (Array.isArray(f.comments)) {
       const { comments, ...rest } = f;
       const sig = commentSignals(comments);
-      (sig.ooc > max ? dropped : kept).push({ ...rest, comment_signals: sig });
+      (drops(sig) ? dropped : kept).push({ ...rest, comment_signals: sig });
       continue;
     }
     if (!/archiveofourown\.org\/works\/\d+/.test(f.url ?? '')) { kept.push({ ...f, comment_signals: null }); continue; }
@@ -882,15 +893,15 @@ async function commentsCmd() {
       continue;
     }
     const sig = commentSignals(all);
-    (sig.ooc > max ? dropped : kept).push({ ...f, comment_signals: sig });
+    (drops(sig) ? dropped : kept).push({ ...f, comment_signals: sig });
   }
   bridge?.close();
   // Praise the reader cares about lifts a fic: the more of it, the higher; complaints about the plot pull it down.
   const watch = settings.comments.watch ?? [];
-  const score = (f) => (f.comment_signals ? watch.filter((k) => k !== 'plot_bad' && k !== 'ooc').reduce((n, k) => n + (f.comment_signals[k] ?? 0), 0) - (watch.includes('plot_bad') ? f.comment_signals.plot_bad ?? 0 : 0) : 0);
+  const score = (f) => (f.comment_signals ? watch.filter((k) => !['plot_bad', 'ooc', 'lore'].includes(k)).reduce((n, k) => n + (f.comment_signals[k] ?? 0), 0) - (watch.includes('plot_bad') ? f.comment_signals.plot_bad ?? 0 : 0) : 0);
   kept.forEach((f) => (f.praise = score(f)));
   kept.sort((x, y) => y.praise - x.praise);
-  out({ reader: reader.name, ooc_max: Number.isFinite(max) ? max : null, watch, checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
+  out({ reader: reader.name, ooc_max: Number.isFinite(max) ? max : null, lore_max: Number.isFinite(loreMax) ? loreMax : null, watch, checked: fics.length, kept, dropped_by_comments: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
 }
 
 /** Pages the reader saved from a site (likes, library, lists): kept as they are in sources/, every fic on them marked read. */

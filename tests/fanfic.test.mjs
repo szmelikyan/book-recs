@@ -299,3 +299,11 @@ test('check: fics found by hand go through the settings by what is known of them
   assert.equal(r.dropped.abandoned, 1);
   assert.deepEqual(r.dropped.by_settings.map((d) => d.title), ['Омега']);
 });
+
+test('exclude --unless "=Gen": the exclusion skips gen-only fics', () => {
+  const [mm] = parseAo3(ao3Work({ id: 1, title: 'x' }).replace('Found Family', 'De-Aged Kim Dokja'), now);
+  const [gen] = parseAo3(ao3Work({ id: 2, title: 'y', category: 'Gen' }).replace('Found Family', 'De-Aged Kim Dokja'), now);
+  const [mixed] = parseAo3(ao3Work({ id: 3, title: 'z', category: 'Gen, M/M' }).replace('Found Family', 'De-Aged Kim Dokja'), now);
+  const s = effectiveTags({ exclude: ['De-Aged'], exclude_unless: { 'De-Aged': ['=Gen'] } }, []);
+  assert.deepEqual([mm, gen, mixed].map((f) => matchTags(f, s).excluded_by.length), [1, 0, 1]);
+});

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fanfics (and originals) from the sites a script may read: AO3 tag pages (/tags/<tag>/works —
 // robots.txt closes /works/search) and Author.Today tag pages (/work/tag/<tag> — /search is closed).
-// Keeps facts and links to the fics, never their text. Ficbook, fanfics.me and FanFiction.net are not
+// Keeps facts and links to the fics, never their text. Ficbook and FanFiction.net are not
 // read by scripts: the agent searches them on the web, after offering it to the reader (modes/fanfic.md).
 //
 //   node fanfic.mjs settings                                     the reader's settings; "onboarded": false → ask first (modes/fanfic.md)
@@ -124,8 +124,9 @@ const verdict = (f) => (f.status === 'full' ? 'pass' : f.status === 'in_progress
  */
 function applyFilters(found, tagsFor, saved) {
   const dropped = { abandoned: 0, saved: 0, by_settings: [], blocked: [] };
+  // Saved: by link, or by title — a translation of a saved fic on another site has the same title.
   let fics = found.filter((f) => (f.status === 'abandoned' ? (dropped.abandoned++, false) : true))
-    .filter((f) => (saved.has(f.url) ? (dropped.saved++, false) : true));
+    .filter((f) => (saved.has(f.url) || saved.has(norm(f.title)) ? (dropped.saved++, false) : true));
   fics = fics.map((f) => {
     const t = tagsFor(f);
     return { ...f, ...matchTags(f, t), _with_gen: t.with_gen };
@@ -565,7 +566,7 @@ async function scan() {
   const settings = await loadSettings();
   const { mode, langs } = await modeLangs(option('--mode'), settings);
   const query = argv.slice(1).join(' ').trim();
-  const saved = new Set((await readerSaves()).flatMap((s) => s.bookmarks.map((b) => b.url)));
+  const saved = savedSet(await readerSaves());
   const base = { ...opts, langs, settings: settings ?? blank(), saved, state };
   let searches;
   if (opts.author && opts.site === 'author.today') fail('--author reads AO3 authors');
@@ -592,7 +593,7 @@ async function scan() {
     ...(missingRequired(settings).length ? { missing_required: missingRequired(settings) } : {}),
     searches,
     // Not read by scripts: offer these to the reader, then search them on the web (modes/fanfic.md).
-    web_search_next: ['ficbook.net', 'fanfics.me', ...(langs.includes('en') ? ['fanfiction.net'] : [])],
+    web_search_next: ['ficbook.net', ...(langs.includes('en') ? ['fanfiction.net'] : [])],
   });
 }
 
@@ -624,6 +625,9 @@ async function saves() {
   out({ reader: reader.name, saved: path.relative(ROOT, file), taste: tasteSummary(fics) });
 }
 
+/** Links and titles of the reader's saved fics. */
+const savedSet = (saves) => new Set(saves.flatMap((s) => s.bookmarks.flatMap((b) => [b.url, norm(b.title)])));
+
 async function readerSaves() {
   const files = (await readdir(SOURCES).catch(() => [])).filter((f) => /^ao3-bookmarks-.+\.json$/.test(f));
   const all = await Promise.all(files.map((f) => readJson(path.join(SOURCES, f), null)));
@@ -640,7 +644,7 @@ async function check() {
   if (!file) fail(USAGE);
   const given = JSON.parse(file === '-' ? await new Promise((r) => { let d = ''; process.stdin.on('data', (c) => (d += c)).on('end', () => r(d)); }) : await readFile(file, 'utf8'));
   const settings = (await loadSettings()) ?? blank();
-  const saved = new Set((await readerSaves()).flatMap((x) => x.bookmarks.map((b) => b.url)));
+  const saved = savedSet(await readerSaves());
   const now = Date.now();
   const fics = given.map((f) => ({
     site: 'web', fandoms: [], tags: [], relationships: [], summary: null, ...f,
@@ -748,7 +752,7 @@ async function similar() {
     return !['exclude', 'only'].includes(c) || isCrossover(f) !== (c === 'exclude');
   };
   const ranked = [...tally.values()].filter((t) => langs.includes(t.fic.lang) && crossOk(t.fic)).sort((a, b) => b.users - a.users || b.fic.kudos - a.fic.kudos);
-  const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms), ownUrls);
+  const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms), savedSet(own));
   fics.sort((a, b) => b.co_saved_by - a.co_saved_by); // stable: preferred tags break ties
   const top = (await dropKudosed(fics.slice(0, 60), dropped, settings)).slice(0, 40);
   out({ reader: reader.name, mode, seeds: seeds.length, readers_looked_at: usersSeen, fics: top, dropped, ...(errors.length ? { errors } : {}) });

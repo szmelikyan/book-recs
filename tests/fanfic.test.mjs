@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, matchTags, samePairing, tasteSummary } from '../lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, matchTags, samePairing, tasteSummary, isCrossover } from '../lib/fanfic.mjs';
 
 // Same markup as AO3 and Author.Today list pages, with made-up fics.
 const ao3Work = ({ id, title, complete = true, chapters = '3/3', date = '24 Feb 2024', category = 'M/M', kind = 'work' }) => `<li id="${kind}_${id}" class="${kind} blurb group ${kind}-${id}" role="article">
@@ -187,12 +187,15 @@ test('settings: first use asks, then each answer is stored for this reader only'
   run('set', 'relationships', 'Kim Dokja/Yoo Joonghyuk', '--fandom', 'ORV', '--reader', 'Тест');
   run('set', 'min_words', '5000', '--reader', 'Тест');
   run('set', 'status', 'any', '--reader', 'Тест');
+  assert.deepEqual(run('settings', '--reader', 'Тест').missing_required, ['crossovers']);
+  run('set', 'crossovers', 'exclude', '--reader', 'Тест');
+  assert.equal(run('settings', '--reader', 'Тест').missing_required, undefined);
   const s = run('set', 'ratings', 'General Audiences,Teen And Up Audiences', '--fandom', 'ORV', '--reader', 'Тест');
   assert.equal(s.mode, 'ru+en');
   assert.deepEqual(s.exclude, []);
   assert.deepEqual(s.prefer, ['Major Character Death']);
   assert.deepEqual(s.fandoms, ['ORV']);
-  assert.deepEqual(s.scan, { pages: 1, min_words: 5000, status: 'any' });
+  assert.deepEqual(s.scan, { pages: 1, min_words: 5000, status: 'any', crossovers: 'exclude' });
   assert.deepEqual(s.by_fandom.ORV, { allow: ['Explicit'], relationships: ['Kim Dokja/Yoo Joonghyuk'], scan: { ratings: ['General Audiences', 'Teen And Up Audiences'] } });
   assert.equal(run('settings').onboarded, false, 'the default reader is untouched');
 });
@@ -226,4 +229,27 @@ test('a reader\'s fandom is found by name, alias, or a part of either or of its 
   assert.equal(readerFandom(s, 'Mòxiāng'), 'Tian Guan Ci Fu');
   assert.equal(readerFandom(s, 'alien'), 'Alien Stage');
   assert.equal(readerFandom(s, 'Hurt/Comfort'), null, 'not a fandom of the reader: searched as an AO3 tag');
+});
+
+test('crossover: fandoms of more than one franchise; a book and its adaptations are one', () => {
+  const fic = (fandoms) => ({ site: 'ao3', fandoms });
+  assert.equal(isCrossover(fic(['天官赐福 - 墨香铜臭 | Tiān Guān Cì Fú - Mòxiāng Tóngxiù', 'Tian Guan Ci Fu (Cartoon)'])), false);
+  assert.equal(isCrossover(fic(['Black Lagoon'])), false);
+  assert.equal(isCrossover(fic(['Black Lagoon', '전지적 독자 시점 - 싱숑 | Omniscient Reader - Sing-Shong'])), true);
+  assert.equal(isCrossover({ site: 'author.today', genres: [] }), null);
+});
+
+test('crossover: a novel and its donghua under another English name are one franchise', () => {
+  assert.equal(isCrossover({ site: 'ao3', fandoms: ['天官赐福 - 墨香铜臭 | Tiān Guān Cì Fú - Mòxiāng Tóngxiù', "天官赐福 | Heaven Official's Blessing (Cartoon)"] }), false);
+});
+
+test('exclude --unless: the exclusion skips fics with one of those tags', () => {
+  const [fic] = parseAo3(ao3Work({ id: 1, title: 'x' }).replace('Found Family', 'OOC'), now);
+  const [modern] = parseAo3(ao3Work({ id: 2, title: 'y' }).replace('Found Family', 'OOC').replace('Angst &amp; Comfort', 'Alternate Universe - Modern Setting'), now);
+  const s = effectiveTags({ exclude: ['=OOC'], exclude_unless: { '=OOC': ['Modern Setting', 'Modern AU'] } }, []);
+  assert.deepEqual(matchTags(fic, s).excluded_by, ['=OOC']);
+  assert.deepEqual(matchTags(modern, s).excluded_by, []);
+  run('tags', 'exclude', '=OOC', '--unless', 'Modern Setting,Modern AU', '--reader', 'Тест2');
+  assert.deepEqual(run('settings', '--reader', 'Тест2').exclude_unless, { '=OOC': ['Modern Setting', 'Modern AU'] });
+  assert.equal(run('tags', 'exclude', '=OOC', '--reader', 'Тест2').exclude_unless, undefined, 'excluded again without --unless: unconditional');
 });

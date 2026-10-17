@@ -33,9 +33,11 @@
 //                        [--offline]   only pages already in the cache — what a stopped scan had read (no state is saved)
 //                        [--wait-browser N]   with --browser: give up when no tab connects in N minutes (default 10)
 //   node fanfic.mjs comments <fics.json> [--browser] [--pages N]   readers' comments on AO3 fics: counts of what they praise or
-//                                                                  criticise (OOC, in character, plot); more OOC mentions than
-//                                                                  the reader's comments_ooc_max (default 2) drop the fic
-//   node fanfic.mjs set comments_ooc_max <N>
+//                                                                  criticise (OOC, in character, plot) — by what the reader said
+//                                                                  matters to them in comments (asked first, see ONBOARDING)
+//                                                                  fics from other sites bring their comments as "comments": [texts]
+//   node fanfic.mjs set comments_ooc_max <N>                       more OOC mentions than N drop a fic ("" — OOC in comments does not drop)
+//   node fanfic.mjs set comments_watch "in_character,plot_good,plot_bad"   what to weigh in the evaluation ("" — nothing)
 //   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
 //   node fanfic.mjs history ao3 <user> --browser                   the reader's AO3 history (logged in, so through the browser)
 //                                                                  → sources/; scans then mark fics they opened ("opened": date)
@@ -191,6 +193,7 @@ const ONBOARDING = [
   'status: only finished (full), only being written (in_progress) or both (any) → set status',
   'gen or pairing; if pairing — which categories (set categories) and, per fandom, which pairings (set relationships --fandom); with pairings set — gen of the fandom too? (set with_gen yes|no, general or --fandom)',
   'crossovers: include them, exclude them, or only crossovers → set crossovers include|exclude|only (general or --fandom)',
+  'before the comments step of an evaluation: what matters in readers\' comments — drop a fic when they call characters OOC more than N times (set comments_ooc_max N, or "" for never)? what to weigh: in_character, plot_good, plot_bad (set comments_watch "...")',
   'always last, answering is optional: ratings (gen has them too), size (set min_words / max_words), pages; per fandom too',
 ];
 
@@ -230,9 +233,18 @@ async function setCmd() {
       s.mode = value;
       break;
     case 'comments_ooc_max': {
-      const n = Number(value);
-      if (fandom || !Number.isInteger(n) || n < 0) fail('set comments_ooc_max <whole number> (not per fandom)');
-      s.comments_ooc_max = n;
+      if (fandom) fail('comments_ooc_max is not per fandom');
+      const n = value === '' ? null : Number(value);
+      if (n !== null && (!Number.isInteger(n) || n < 0)) fail('set comments_ooc_max <whole number> or ""');
+      s.comments = { ...(s.comments ?? {}), ooc_max: n };
+      break;
+    }
+    case 'comments_watch': {
+      if (fandom) fail('comments_watch is not per fandom');
+      const w = list(value);
+      const bad = w.filter((x) => !['ooc', 'in_character', 'plot_good', 'plot_bad'].includes(x));
+      if (bad.length) fail(`unknown ${bad.join(', ')} — ooc, in_character, plot_good, plot_bad`);
+      s.comments = { ooc_max: null, ...(s.comments ?? {}), watch: w };
       break;
     }
     case 'ao3_user':
@@ -825,7 +837,9 @@ async function commentsCmd() {
   if (!file) fail(USAGE);
   const pages = Math.max(1, Number(option('--pages') ?? 2));
   const settings = (await loadSettings()) ?? blank();
-  const max = settings.comments_ooc_max ?? 2;
+  // What matters in comments is the reader's own answer — never a default.
+  if (!settings.comments) fail('ask the reader first what matters in comments: set comments_ooc_max <N|""> and set comments_watch "<in_character,plot_good,plot_bad>" (modes/fanfic.md)');
+  const max = settings.comments.ooc_max ?? Infinity;
   let bridge = null;
   if (flag('--browser') && (await reachable(`${AO3}/works`)) !== true) {
     bridge = startBridge({ origin: AO3, log: (m) => process.stderr.write(`[bridge] ${m}\n`) });
@@ -837,6 +851,13 @@ async function commentsCmd() {
   const dropped = [];
   const errors = [];
   for (const f of fics) {
+    // Other sites (ficbook, FanFiction.net, Author.Today): comments read from the fic's page in the reader's browser come as f.comments.
+    if (Array.isArray(f.comments)) {
+      const { comments, ...rest } = f;
+      const sig = commentSignals(comments);
+      (sig.ooc > max ? dropped : kept).push({ ...rest, comment_signals: sig });
+      continue;
+    }
     if (!/archiveofourown\.org\/works\/\d+/.test(f.url ?? '')) { kept.push({ ...f, comment_signals: null }); continue; }
     const all = [];
     try {
@@ -856,7 +877,7 @@ async function commentsCmd() {
     (sig.ooc > max ? dropped : kept).push({ ...f, comment_signals: sig });
   }
   bridge?.close();
-  out({ reader: reader.name, ooc_max: max, checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
+  out({ reader: reader.name, ooc_max: Number.isFinite(max) ? max : null, watch: settings.comments.watch ?? [], checked: fics.length, kept, dropped_ooc: dropped.map(({ title, url, comment_signals }) => ({ title, url, comment_signals })), ...(errors.length ? { errors } : {}) });
 }
 
 /** Pages the reader saved from a site (likes, library, lists): kept as they are in sources/, every fic on them marked read. */

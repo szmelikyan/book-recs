@@ -66,7 +66,7 @@ import { get, reachable, useBridge } from './lib/http.mjs';
 import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics } from './lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages, kudosUsers, savedPageFics, ao3PageTag } from './lib/fanfic.mjs';
 
 const AO3 = 'https://archiveofourown.org';
 const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
@@ -372,7 +372,14 @@ async function scanAo3(tag, lang, { require, exclude, text, pages, since, sc, pa
   if (exclude.length) params.set('work_search[excluded_tag_names]', exclude.join(','));
   if (text) params.set('work_search[query]', text);
   const url = (p) => (params.set('page', p), `${AO3}/tags/${ao3TagPath(tag)}/works?${params}`);
-  const { fics, missing, complete } = await readPages(url, (html) => (html === null ? null : parseAo3(html)), 20, { pages, since });
+  // A synonym tag redirects to its canonical one and AO3 drops every filter (language, pairing, exclusions): stop and say which tag to use.
+  const parse = (html) => {
+    if (html === null) return null;
+    const shown = ao3PageTag(html);
+    if (shown && shown.toLowerCase() !== tag.toLowerCase()) throw Object.assign(new Error(`AO3 shows "${shown}" for "${tag}": a synonym, the filters are lost — set ao3_tag "${shown}"`), { plain: true });
+    return parseAo3(html);
+  };
+  const { fics, missing, complete } = await readPages(url, parse, 20, { pages, since });
   if (missing) return { error: 'tag not found on AO3 — pass the exact tag with --ao3', fics };
   return { fics: fics.map((f) => ({ ...f, _server: true, ...(pairingOnServer ? { _server_pairing: true } : {}) })), complete };
 }
@@ -403,9 +410,11 @@ function sinceFor(state, key) {
 }
 
 /**
- * Fics with the reader's kudos on AO3 are read: their public kudos list is checked (one request each, 5 s, cached a week)
+ * Fics with the reader's kudos on AO3 are read: their public kudos list is checked (one request each, cached a week)
  * for the fics that are left after every other filter. Without `ao3_user` in the settings nothing is checked.
+ * The list page shows the last 50 accounts only: a fic with more kudos cannot be checked this way (`kudos_unchecked`).
  */
+const KUDOS_PAGE = 50;
 async function dropKudosed(fics, dropped, settings) {
   const user = settings?.ao3_user?.toLowerCase();
   if (!user) return fics;
@@ -413,7 +422,8 @@ async function dropKudosed(fics, dropped, settings) {
   const kept = [];
   for (const f of fics) {
     let users = null;
-    if (f.site === 'ao3') {
+    if (f.site === 'ao3' && f.kudos > KUDOS_PAGE) dropped.kudos_unchecked = (dropped.kudos_unchecked ?? 0) + 1;
+    else if (f.site === 'ao3') {
       try {
         users = kudosUsers((await get(`${f.url}/kudos`, { text: true, cacheDays: 7 })) ?? '');
       } catch {}
@@ -514,7 +524,7 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
       if (done && !error) state.sources[key] = today();
       else complete = false;
     } catch (e) {
-      sources.push({ ...info, found: 0, error: `site did not answer: ${e.message.replace(/\s*https?:\/\/\S+/, '')}` });
+      sources.push({ ...info, found: 0, error: e.plain ? e.message : `site did not answer: ${e.message.replace(/\s*https?:\/\/\S+/, '')}` });
       complete = false;
     }
   };

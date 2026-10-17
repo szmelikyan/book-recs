@@ -319,3 +319,10 @@ test('author block: works of a blocked author are dropped on any site', () => {
   assert.deepEqual(r.fics.map((f) => f.title), ['Чужой']);
   assert.deepEqual(r.dropped.by_settings[0].why, ['blocked author: плохой слог']);
 });
+
+test('AO3 page tag: a synonym tag shows its canonical one', async () => {
+  const { ao3PageTag } = await import('../lib/fanfic.mjs');
+  assert.equal(ao3PageTag('<h2 class="heading">\n 1 - 20 of 963 Works in <a class="tag" href="/tags/x">Black Lagoon (Anime &amp; Manga)</a></h2>'), 'Black Lagoon (Anime & Manga)');
+  assert.equal(ao3PageTag('<h2 class="heading">1 Work in <a class="tag" href="/tags/y">Ivan/Till (Alien Stage)</a></h2>'), 'Ivan/Till (Alien Stage)');
+  assert.equal(ao3PageTag('<html></html>'), null);
+});

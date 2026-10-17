@@ -334,3 +334,10 @@ test('AO3 list pages: a list (even empty) yes, a maintenance page no', async () 
   assert.equal(isAo3List('<h2 class="heading">\n 0 Works in <a class="tag">X</a></h2>'), true);
   assert.equal(isAo3List('<p>A non-profit, non-commercial archive for transformative fanworks</p>'), false);
 });
+
+test('"=Polyam": a relationship of three or more names', () => {
+  const [trio] = parseAo3(ao3Work({ id: 1, title: 'x' }).replace('Yoo Joonghyuk/Kim Dokja', 'Yoo Joonghyuk/Han Sooyoung/Kim Dokja'), now);
+  const [pair] = parseAo3(ao3Work({ id: 2, title: 'y' }), now);
+  assert.deepEqual(matchTags(trio, { exclude: ['=Polyam'] }).excluded_by, ['=Polyam']);
+  assert.deepEqual(matchTags(pair, { exclude: ['=Polyam'] }).excluded_by, []);
+});

@@ -30,6 +30,7 @@
 //                                      let the script in; then rerun with --browser and run `browser-snippet` in an AO3 tab
 //                        [--part pairings|gen|authors]   one part of the full scan: the wanted pairings (and fandoms without
 //                                      pairings, and Author.Today), then gen, then followed authors — most wanted first
+//                        [--offline]   only pages already in the cache — what a stopped scan had read (no state is saved)
 //                        [--wait-browser N]   with --browser: give up when no tab connects in N minutes (default 10)
 //   node fanfic.mjs browser-snippet                                the script for that tab (lib/bridge.mjs)
 //   node fanfic.mjs history ao3 <user> --browser                   the reader's AO3 history (logged in, so through the browser)
@@ -594,6 +595,7 @@ async function scan() {
     site: option('--site'),
     browser: flag('--browser'),
     part: option('--part'),
+    offline: flag('--offline'),
     waitBrowser: Number(option('--wait-browser') ?? 10),
   };
   if (opts.part && !['pairings', 'gen', 'authors'].includes(opts.part)) fail('--part pairings|gen|authors');
@@ -626,7 +628,8 @@ async function scan() {
   const query = argv.slice(1).join(' ').trim();
   // AO3 first by the script; if it does not let the script in, say so at once (no hour of retries) — then --browser.
   let bridge = null;
-  if (opts.site !== 'author.today') {
+  if (opts.offline) process.env.BOOK_RECS_OFFLINE = '1';
+  if (opts.site !== 'author.today' && !opts.offline) {
     // Always the script first; --browser only says where to go if AO3 does not let it in.
     const direct = await reachable(`${AO3}/works`);
     if (direct === true) opts.browser = false;
@@ -663,7 +666,8 @@ async function scan() {
   bridge?.close();
   await keepKudosed(settings);
   await mkdir(reader.dir, { recursive: true });
-  await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
+  // Offline shows what was read; it must not tell the next scan that anything was read in full.
+  if (!opts.offline) await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
   // Fics the reader opened on AO3 (history): marked, neither read nor dropped — only a kudos counts.
   const opened = await historyMap();
   for (const sr of searches) for (const f of sr.fics) if (opened.has(f.url)) f.opened = opened.get(f.url) || true;

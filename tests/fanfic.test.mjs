@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -283,4 +283,19 @@ test('saved pages: ficbook list titles without promo blocks; Author.Today links 
   assert.deepEqual(savedPageFics(fb), [{ site: 'ficbook', url: 'https://ficbook.net/readfic/11207406', title: 'Что-то другое & ещё' }]);
   const at = '<a href="https://author.today/work/5"><img></a><a href="https://author.today/work/5">Книга</a><a href="/work/6?x=1">Другая</a>';
   assert.deepEqual(savedPageFics(at).map((f) => [f.url, f.title]), [['https://author.today/work/5', 'Книга'], ['https://author.today/work/6', 'Другая']]);
+});
+
+test('check: fics found by hand go through the settings by what is known of them', () => {
+  run('tags', 'exclude', 'омегавер', '--reader', 'Тест3');
+  run('tags', 'prefer', 'Пропущенная сцена', '--fandom', 'TGCF', '--reader', 'Тест3');
+  const file = path.join(dir, 'fics.json');
+  writeFileSync(file, JSON.stringify([
+    { site: 'ficbook', title: 'Омега', url: 'https://ficbook.net/readfic/1', fandoms: ['TGCF'], tags: ['Омегаверс'] },
+    { site: 'ficbook', title: 'Сцена', url: 'https://ficbook.net/readfic/2', fandoms: ['TGCF'], tags: ['Пропущенная сцена'], status: 'full' },
+    { site: 'ficbook', title: 'Старый', url: 'https://ficbook.net/readfic/3', fandoms: ['TGCF'], status: 'in_progress', updated: '2020-01-01' },
+  ]));
+  const r = run('check', file, '--reader', 'Тест3');
+  assert.deepEqual(r.fics.map((f) => [f.title, f.preferred, f.unknown]), [['Сцена', ['Пропущенная сцена'], ['updated', 'rating', 'pairing']]]);
+  assert.equal(r.dropped.abandoned, 1);
+  assert.deepEqual(r.dropped.by_settings.map((d) => d.title), ['Омега']);
 });

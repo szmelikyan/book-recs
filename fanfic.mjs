@@ -26,6 +26,10 @@
 //                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full]
 //                        [--site ao3|author.today]   only this site (e.g. while the other one is down)
 //   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
+//   node fanfic.mjs check <fics.json | ->                          fics found by hand (web search on ficbook, FanFiction.net...) through
+//                                                                  the same filters as scan, by whatever is known of them:
+//                                                                  [{ site, title, url, fandoms: [reader's fandom names], tags, summary,
+//                                                                     relationships, rating, status: full|in_progress, updated, words }]
 //   node fanfic.mjs read-list <saved page.htm> ...                 a page the reader saved (ficbook likes, Author.Today likes or library,
 //                                                                  any list): every fic on it is marked read; the page goes to sources/
 //   node fanfic.mjs similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]
@@ -70,7 +74,7 @@ const USAGE = 'usage: node fanfic.mjs settings | set mode|ao3_user|originals|cat
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>] [--unless "<tag>,<tag>"]\n'
   + '     | scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
   + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full] [--site ao3|author.today]\n'
-  + '     | saves ao3 <username> [--pages N] | read-list <saved page.htm> ...\n'
+  + '     | saves ao3 <username> [--pages N] | read-list <saved page.htm> ... | check <fics.json | ->\n'
   + '     | similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]';
 
 const argv = process.argv.slice(2);
@@ -626,6 +630,49 @@ async function readerSaves() {
   return all.filter(Boolean);
 }
 
+/**
+ * Fics found by hand go through the same filters as a scan: the reader's settings for their fandoms (tags against
+ * the known tags, summary and title), status and size, abandoned, crossovers, saved, rejected and read, kudos.
+ * What is not known is not held against a fic: `unknown` lists what could not be checked.
+ */
+async function check() {
+  const file = argv[1];
+  if (!file) fail(USAGE);
+  const given = JSON.parse(file === '-' ? await new Promise((r) => { let d = ''; process.stdin.on('data', (c) => (d += c)).on('end', () => r(d)); }) : await readFile(file, 'utf8'));
+  const settings = (await loadSettings()) ?? blank();
+  const saved = new Set((await readerSaves()).flatMap((x) => x.bookmarks.map((b) => b.url)));
+  const now = Date.now();
+  const fics = given.map((f) => ({
+    site: 'web', fandoms: [], tags: [], relationships: [], summary: null, ...f,
+    status: f.status === 'in_progress' && f.updated && (now - Date.parse(f.updated)) / 864e5 > 365 ? 'abandoned' : f.status ?? null,
+  }));
+  const results = [];
+  const dropped = { abandoned: 0, saved: 0, by_settings: [], blocked: [], by_scan_settings: [] };
+  for (const f of fics) {
+    // The fic's fandoms decide its settings; what is not known about it is not checked.
+    const sc = { ...scanDefaults(settings, f.fandoms) };
+    if (!f.status) delete sc.status;
+    if (!f.words) delete sc.min_words, delete sc.max_words;
+    const { fit, dropped_by_scan } = fitScan([f], sc);
+    dropped.by_scan_settings.push(...dropped_by_scan);
+    const r = applyFilters(fit, (x) => effectiveTags(settings, x.fandoms), saved);
+    dropped.abandoned += r.dropped.abandoned;
+    dropped.saved += r.dropped.saved;
+    dropped.by_settings.push(...r.dropped.by_settings);
+    dropped.blocked.push(...r.dropped.blocked);
+    results.push(...r.fics);
+  }
+  const kept = await dropKudosed(results, dropped, settings);
+  const unknown = (f) => [
+    ...(f.tags?.length ? [] : ['tags']),
+    ...(f.status ? [] : ['status']),
+    ...(f.updated ? [] : ['updated']),
+    ...(f.rating ? [] : ['rating']),
+    ...(f.relationships?.length || f.category ? [] : ['pairing']),
+  ];
+  out({ reader: reader.name, checked: given.length, passed: kept.length, fics: kept.map((f) => ({ ...f, unknown: unknown(given.find((g) => g.url === f.url)) })), dropped });
+}
+
 /** Pages the reader saved from a site (likes, library, lists): kept as they are in sources/, every fic on them marked read. */
 async function readList() {
   const files = argv.slice(1);
@@ -716,6 +763,7 @@ switch (argv[0]) {
   case 'scan': await scan(); break;
   case 'saves': await saves(); break;
   case 'read-list': await readList(); break;
+  case 'check': await check(); break;
   case 'similar': await similar(); break;
   default: fail(USAGE);
 }

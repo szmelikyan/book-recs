@@ -269,3 +269,18 @@ test('list pages: all of them, a page limit, or newest first down to the last sc
   assert.deepEqual(fetched, [1, 2], 'stops at the page that reaches older fics, whatever the page limit');
   assert.equal((await readListPages(async () => null, () => null, 2, { pages: 3 })).missing, true);
 });
+
+test('kudos: account names from a work\'s kudos list; no list — undecided', async () => {
+  const { kudosUsers } = await import('../lib/fanfic.mjs');
+  const page = '<h2><a href="/works/1">x</a> by <a rel="author" href="/users/writer/pseuds/writer">writer</a></h2><div id="kudos"><p class="kudos"><a href="/users/Rhysel">Rhysel</a>, <a href="/users/other">other</a> and 3 guests</p></div>';
+  assert.deepEqual([...kudosUsers(page)], ['rhysel', 'other']);
+  assert.equal(kudosUsers('<html>error</html>'), null);
+});
+
+test('saved pages: ficbook list titles without promo blocks; Author.Today links once', async () => {
+  const { savedPageFics } = await import('../lib/fanfic.mjs');
+  const fb = '<a href="https://ficbook.net/readfic/9?from_promo=1" class="js-promo-fanfic">Промо</a><h3 class="fanfic-inline-title"> <a class="visit-link" href="/readfic/11207406">Что-то другое &amp; ещё </a></h3>';
+  assert.deepEqual(savedPageFics(fb), [{ site: 'ficbook', url: 'https://ficbook.net/readfic/11207406', title: 'Что-то другое & ещё' }]);
+  const at = '<a href="https://author.today/work/5"><img></a><a href="https://author.today/work/5">Книга</a><a href="/work/6?x=1">Другая</a>';
+  assert.deepEqual(savedPageFics(at).map((f) => [f.url, f.title]), [['https://author.today/work/5', 'Книга'], ['https://author.today/work/6', 'Другая']]);
+});

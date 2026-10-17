@@ -22,7 +22,7 @@
 //   node fanfic.mjs tags exclude "<tag>" --unless "<tag>,<tag>" [--fandom "<fandom>"]       not when the fic has one of these
 //   node fanfic.mjs scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require "a,b"] [--exclude "x,y"] [--text "<words>"]
 //                        [--ao3 "<exact AO3 tag>"] [--at "<Author.Today tag>"] [--mode ru|ru+en] [--pages N]
-//                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any] [--crossovers include|exclude|only]
+//                        [--min-words N] [--max-words N] [--ratings "a,b"] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full]
 //   node fanfic.mjs saves ao3 <username> [--pages N]              the reader's AO3 bookmarks → data/reader/sources/, taste summary
 //   node fanfic.mjs similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]
 //                                                                  what people who saved the same fics also saved
@@ -40,13 +40,20 @@
 // in data/fandoms.json (books only) unless --ao3 is given; the Author.Today tag defaults to the query when
 // it is in Cyrillic. Unfinished fics with no update for a year count as abandoned and are dropped, as are
 // fics the reader rejected (node reader.mjs filter).
+//
+// Only what is new: once a source (an AO3 tag in one language and pairing, an Author.Today tag, an author's works)
+// was read to its last page, the next scan of it reads newest-updated first and stops at the date of that scan,
+// and fics the same search with the same filters already found are not shown again (data/reader/fanfic-scans.json).
+// Other filters (changed settings, --require, --status...) make another search, read and shown in full.
+// --full: read everything and show everything again.
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { get } from './lib/http.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
-import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover } from './lib/fanfic.mjs';
+import { parseAo3, parseAt, parseBookmarkers, atPageTag, ao3TagPath, effectiveTags, ownFandoms, readerFandom, matchTags, tasteSummary, isCrossover, readListPages } from './lib/fanfic.mjs';
 
 const AO3 = 'https://archiveofourown.org';
 const CATEGORIES = ['Gen', 'M/M', 'F/F', 'F/M', 'Multi', 'Other'];
@@ -58,7 +65,7 @@ const CHARS_PER_WORD = 6.5;
 const USAGE = 'usage: node fanfic.mjs settings | set mode|originals|categories|relationships|with_gen|aliases|pages|min_words|max_words|ratings|status|crossovers|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user>\n'
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>] [--unless "<tag>,<tag>"]\n'
   + '     | scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
-  + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any] [--crossovers include|exclude|only]\n'
+  + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full]\n'
   + '     | saves ao3 <username> [--pages N]\n'
   + '     | similar [<AO3 work URL> ...] [--from-saves] [--seeds N] [--users N] [--mode ru|ru+en]';
 
@@ -77,6 +84,7 @@ const list = (s) => (s ? s.split(',').map((t) => t.trim()).filter(Boolean) : [])
 
 const SETTINGS_FILE = path.join(reader.dir, 'fanfic-settings.json');
 const SOURCES = path.join(reader.dir, 'sources');
+const SCANS_FILE = path.join(reader.dir, 'fanfic-scans.json');
 
 async function readJson(file, fallback) {
   try {
@@ -322,8 +330,10 @@ async function ao3Tag(query, given, originals) {
   return own ? { tag: own.tag, from: 'data/fandoms.json', works: own.works } : { tag: query, from: 'as given (any AO3 tag: fandom, pairing, trope)' };
 }
 
-async function scanAo3(tag, lang, { require, exclude, text, pages, sc, pairingOnServer }) {
-  const params = new URLSearchParams({ 'work_search[language_id]': lang, 'work_search[sort_column]': 'kudos_count' });
+const readPages = (pageUrl, parse, perPage, opts) => readListPages((p) => get(pageUrl(p), { text: true, cacheDays: 1 }), parse, perPage, opts);
+
+async function scanAo3(tag, lang, { require, exclude, text, pages, since, sc, pairingOnServer }) {
+  const params = new URLSearchParams({ 'work_search[language_id]': lang, 'work_search[sort_column]': since ? 'revised_at' : 'kudos_count' });
   if (sc.status === 'full') params.set('work_search[complete]', 'T');
   if (sc.status === 'in_progress') params.set('work_search[complete]', 'F');
   if (sc.crossovers === 'exclude') params.set('work_search[crossover]', 'F');
@@ -333,32 +343,44 @@ async function scanAo3(tag, lang, { require, exclude, text, pages, sc, pairingOn
   if (require.length) params.set('work_search[other_tag_names]', require.join(','));
   if (exclude.length) params.set('work_search[excluded_tag_names]', exclude.join(','));
   if (text) params.set('work_search[query]', text);
-  const fics = [];
-  for (let p = 1; p <= pages; p++) {
-    params.set('page', p);
-    const html = await get(`${AO3}/tags/${ao3TagPath(tag)}/works?${params}`, { text: true, cacheDays: 1 });
-    if (html === null) return { error: 'tag not found on AO3 — pass the exact tag with --ao3', fics };
-    const page = parseAo3(html);
-    fics.push(...page.map((f) => ({ ...f, _server: true, ...(pairingOnServer ? { _server_pairing: true } : {}) })));
-    if (page.length < 20) break;
-  }
-  return { fics };
+  const url = (p) => (params.set('page', p), `${AO3}/tags/${ao3TagPath(tag)}/works?${params}`);
+  const { fics, missing, complete } = await readPages(url, (html) => (html === null ? null : parseAo3(html)), 20, { pages, since });
+  if (missing) return { error: 'tag not found on AO3 — pass the exact tag with --ao3', fics };
+  return { fics: fics.map((f) => ({ ...f, _server: true, ...(pairingOnServer ? { _server_pairing: true } : {}) })), complete };
 }
 
-async function scanAt(tag, { text, originals, pages }) {
-  const fics = [];
-  for (let p = 1; p <= pages; p++) {
-    const html = await get(`https://author.today/work/tag/${encodeURIComponent(tag)}?sorting=likes&page=${p}`, { text: true, cacheDays: 1 });
-    if (!html || atPageTag(html)?.toLowerCase() !== tag.toLowerCase()) return { error: 'no such tag on Author.Today — try another spelling with --at', fics };
-    const page = parseAt(html);
-    fics.push(...page);
-    if (page.length < 25) break;
-  }
+async function scanAt(tag, { text, originals, pages, since }) {
+  // "recent": newest first — for reading only what is new.
+  const url = (p) => `https://author.today/work/tag/${encodeURIComponent(tag)}?sorting=${since ? 'recent' : 'likes'}&page=${p}`;
+  const parse = (html) => (!html || atPageTag(html)?.toLowerCase() !== tag.toLowerCase() ? null : parseAt(html));
+  const { fics, missing, complete } = await readPages(url, parse, 25, { pages, since });
+  if (missing) return { error: 'no such tag on Author.Today — try another spelling with --at', fics };
   // No text search there: the title, genres and summary stand in.
   const hay = (f) => norm([f.title, f.summary, ...f.genres].join(' '));
   const kept = fics.filter((f) => f.genres.includes('Фанфик') !== originals)
     .filter((f) => !text || norm(text).split(' ').every((w) => hay(f).includes(w)));
-  return { fics: kept, skipped: fics.length - kept.length };
+  return { fics: kept, skipped: fics.length - kept.length, complete };
+}
+
+// ---------- only what is new ----------
+
+// Settings that decide which fics a source returns; preferred tags only rank, pages only limit.
+const filtersOf = (o) => JSON.parse(JSON.stringify(o ?? {}, (k, v) => (['prefer', 'pages', 'aliases', 'fandoms', 'authors', 'ao3_tag', 'at_tag'].includes(k) ? undefined : v)));
+const sourceKey = (parts, filters) => [...parts, createHash('sha1').update(JSON.stringify(filtersOf(filters))).digest('hex').slice(0, 12)].join('|');
+
+/** The day to read a source from: the day before its last complete scan (dates are days), or null — read it all. */
+function sinceFor(state, key) {
+  const last = state.full ? null : state.sources[key];
+  return last ? new Date(Date.parse(last) - 864e5).toISOString().slice(0, 10) : null;
+}
+
+/** Hides fics the same search (same filters) found before; when this search was complete, remembers what it found. */
+function onlyNew(fics, dropped, complete, state, key) {
+  const before = new Set(state.found[key] ?? []);
+  const fresh = state.full ? fics : fics.filter((f) => !before.has(f.url));
+  dropped.found_before = fics.length - fresh.length;
+  if (complete) state.found[key] = [...new Set([...before, ...fics.map((f) => f.url)])];
+  return fresh;
 }
 
 /**
@@ -386,35 +408,34 @@ function fitScan(found, sc) {
  * All works of an AO3 author the reader follows, in any fandom. Each fic gets the settings of its own
  * fandoms (pairings included), so an author's fic in a fandom the reader did not set up is judged by the general ones.
  */
-async function scanAuthor(name, { flags, langs, settings, saved }) {
+async function scanAuthor(name, { flags, langs, settings, saved, state }) {
   const sc = { ...(settings.scan ?? {}), ...flags };
   const pages = sc.pages === 'all' ? Infinity : Math.max(1, sc.pages ?? 1);
-  const found = [];
-  const source = { site: 'ao3', author: name };
+  const key = sourceKey(['ao3-author', name.toLowerCase(), langs.join('+')], { settings, sc });
+  const since = sinceFor(state, key);
+  let found = [];
+  const source = { site: 'ao3', author: name, read: since ? `updated since ${since}` : 'all' };
+  let complete = false;
   try {
-    for (let p = 1; p <= pages; p++) {
-      const html = await get(`${AO3}/users/${encodeURIComponent(name)}/works?page=${p}`, { text: true, cacheDays: 1 });
-      if (html === null) {
-        source.error = `no AO3 user "${name}"`;
-        break;
-      }
-      const page = parseAo3(html);
-      found.push(...page);
-      if (page.length < 20) break;
-    }
+    const url = (p) => `${AO3}/users/${encodeURIComponent(name)}/works?${since ? 'work_search[sort_column]=revised_at&' : ''}page=${p}`;
+    const res = await readPages(url, (html) => (html === null ? null : parseAo3(html)), 20, { pages, since });
+    found = res.fics;
+    if (res.missing) source.error = `no AO3 user "${name}"`;
+    complete = !res.missing && res.complete;
   } catch (e) {
     source.error = `site did not answer: ${e.message.replace(/\s*https?:\/\/\S+/, '')}`;
   }
+  if (complete) state.sources[key] = today();
   const inLang = found.filter((f) => langs.includes(f.lang));
   source.found = found.length;
   source.other_languages = found.length - inLang.length;
   const { fit, dropped_by_scan } = fitScan(inLang, sc);
   const { fics, dropped } = applyFilters(fit, (f) => effectiveTags(settings, f.fandoms), saved);
-  return { query: `author: ${name}`, sources: [source], fics, dropped: { ...dropped, by_scan_settings: dropped_by_scan } };
+  return { query: `author: ${name}`, sources: [source], fics: onlyNew(fics, dropped, complete, state, key), dropped: { ...dropped, by_scan_settings: dropped_by_scan } };
 }
 
 /** One search: a fandom (or any tag), or originals. */
-async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings, saved }) {
+async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text, flags, langs, settings, saved, state }) {
   const sc = { ...scanDefaults(settings, [query]), ...flags };
   // "all": every page there is — at 5 s a page on AO3 a big fandom takes an hour or more.
   const pages = sc.pages === 'all' ? Infinity : Math.max(1, sc.pages ?? 1);
@@ -430,24 +451,31 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
 
   const sources = [];
   const found = [];
-  const run = async (info, fn) => {
+  let complete = true;
+  const filters = { tags, sc, text, originals };
+  const run = async (info, keyParts, fn) => {
+    const key = sourceKey(keyParts, filters);
+    const since = sinceFor(state, key);
     try {
-      const { fics, error, skipped } = await fn();
-      sources.push({ ...info, found: fics.length, ...(skipped ? { skipped_by_genre_or_text: skipped } : {}), ...(error ? { error } : {}) });
+      const { fics, error, skipped, complete: done } = await fn(since);
+      sources.push({ ...info, read: since ? `updated since ${since}` : 'all', found: fics.length, ...(skipped ? { skipped_by_genre_or_text: skipped } : {}), ...(error ? { error } : {}) });
       found.push(...fics);
+      if (done && !error) state.sources[key] = today();
+      else complete = false;
     } catch (e) {
       sources.push({ ...info, found: 0, error: `site did not answer: ${e.message.replace(/\s*https?:\/\/\S+/, '')}` });
+      complete = false;
     }
   };
   if (ao3) {
     for (const lang of langs) {
       for (const pairing of pairingRuns) {
-        await run({ site: 'ao3', tag: ao3.tag, tag_from: ao3.from, lang, ...(pairing ? { pairing } : {}) },
-          () => scanAo3(ao3.tag, lang, { require: [...tags.require, ...(pairing ? [pairing] : [])], exclude: tags.exclude.filter((t) => !t.startsWith('=') && !tags.unless[t]), text, pages, sc, pairingOnServer: !!pairing }));
+        await run({ site: 'ao3', tag: ao3.tag, tag_from: ao3.from, lang, ...(pairing ? { pairing } : {}) }, ['ao3', ao3.tag, lang, pairing ?? ''],
+          (since) => scanAo3(ao3.tag, lang, { require: [...tags.require, ...(pairing ? [pairing] : [])], exclude: tags.exclude.filter((t) => !t.startsWith('=') && !tags.unless[t]), text, pages, since, sc, pairingOnServer: !!pairing }));
       }
     }
   }
-  if (atTag) await run({ site: 'author.today', tag: atTag, note: 'tags matched in genres and summary — approximate' }, () => scanAt(atTag, { text, originals, pages }));
+  if (atTag) await run({ site: 'author.today', tag: atTag, note: 'tags matched in genres and summary — approximate' }, ['author.today', atTag], (since) => scanAt(atTag, { text, originals, pages, since }));
   else sources.push({ site: 'author.today', skipped: originals ? 'originals there need a Russian tag — pass --at' : 'query is not in Cyrillic — pass the Russian tag with --at' });
   // A fic with two wanted pairings comes back from both searches.
   const seen = new Set();
@@ -458,7 +486,7 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
     query: query ?? (originals ? 'originals' : atTag),
     settings_used: { ...tags, scan: { ...sc, pages: sc.pages ?? 1 }, text: text ?? null },
     sources,
-    fics,
+    fics: onlyNew(fics, dropped, complete, state, sourceKey(['search', query ?? (originals ? 'originals' : atTag), langs.join('+')], filters)),
     dropped: { ...dropped, by_scan_settings: dropped_by_scan },
   };
 }
@@ -473,6 +501,8 @@ async function scan() {
     text: option('--text'),
     author: option('--author'),
   };
+  const scans = await readJson(SCANS_FILE, { sources: {}, found: {} });
+  const state = { full: flag('--full'), sources: scans.sources, found: scans.found };
   // Flags given for this one scan override the reader's scan defaults.
   const flags = {};
   const pagesOpt = option('--pages');
@@ -498,7 +528,7 @@ async function scan() {
   const { mode, langs } = await modeLangs(option('--mode'), settings);
   const query = argv.slice(1).join(' ').trim();
   const saved = new Set((await readerSaves()).flatMap((s) => s.bookmarks.map((b) => b.url)));
-  const base = { ...opts, langs, settings: settings ?? blank(), saved };
+  const base = { ...opts, langs, settings: settings ?? blank(), saved, state };
   let searches;
   if (opts.author) searches = [await scanAuthor(opts.author, base)];
   // One of the reader's fandoms, by name, alias or part of either: searched with all its settings.
@@ -511,6 +541,8 @@ async function scan() {
     if (settings.originals) searches.push(await scanOne(null, { ...base, originals: true }));
     for (const a of settings.authors ?? []) searches.push(await scanAuthor(a, base));
   }
+  await mkdir(reader.dir, { recursive: true });
+  await writeFile(SCANS_FILE, JSON.stringify({ sources: state.sources, found: state.found }, null, 1) + '\n');
   // A fic found both in a fandom and by its author is shown once, where it came first.
   const shown = new Set();
   for (const s of searches) s.fics = s.fics.filter((f) => !shown.has(f.url) && shown.add(f.url));

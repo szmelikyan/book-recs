@@ -253,3 +253,19 @@ test('exclude --unless: the exclusion skips fics with one of those tags', () => 
   assert.deepEqual(run('settings', '--reader', 'Тест2').exclude_unless, { '=OOC': ['Modern Setting', 'Modern AU'] });
   assert.equal(run('tags', 'exclude', '=OOC', '--reader', 'Тест2').exclude_unless, undefined, 'excluded again without --unless: unconditional');
 });
+
+test('list pages: all of them, a page limit, or newest first down to the last scan', async () => {
+  const { readListPages } = await import('../lib/fanfic.mjs');
+  const days = ['2026-10-16', '2026-10-15', '2026-10-14', '2026-10-10', '2026-10-01'];
+  const fetched = [];
+  const fetchPage = async (p) => (fetched.push(p), days.slice((p - 1) * 2, p * 2));
+  const parse = (d) => d.map((updated) => ({ updated }));
+  assert.deepEqual(await readListPages(fetchPage, parse, 2, { pages: Infinity }).then((r) => [r.fics.length, r.complete]), [5, true]);
+  assert.deepEqual(await readListPages(fetchPage, parse, 2, { pages: 1 }).then((r) => [r.fics.length, r.complete]), [2, false], 'stopped by the page limit: not complete');
+  fetched.length = 0;
+  const since = await readListPages(fetchPage, parse, 2, { pages: 1, since: '2026-10-14' });
+  assert.deepEqual(since.fics.map((f) => f.updated), ['2026-10-16', '2026-10-15', '2026-10-14']);
+  assert.equal(since.complete, true);
+  assert.deepEqual(fetched, [1, 2], 'stops at the page that reaches older fics, whatever the page limit');
+  assert.equal((await readListPages(async () => null, () => null, 2, { pages: 3 })).missing, true);
+});

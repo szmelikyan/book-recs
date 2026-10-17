@@ -307,3 +307,15 @@ test('exclude --unless "=Gen": the exclusion skips gen-only fics', () => {
   const s = effectiveTags({ exclude: ['De-Aged'], exclude_unless: { 'De-Aged': ['=Gen'] } }, []);
   assert.deepEqual([mm, gen, mixed].map((f) => matchTags(f, s).excluded_by.length), [1, 0, 1]);
 });
+
+test('author block: works of a blocked author are dropped on any site', () => {
+  run('author', 'block', 'Плохой Слог', '--reader', 'Тест4');
+  const file = path.join(dir, 'fics4.json');
+  writeFileSync(file, JSON.stringify([
+    { site: 'ficbook', title: 'Её фик', url: 'https://ficbook.net/readfic/9', authors: ['плохой слог'], status: 'full' },
+    { site: 'ficbook', title: 'Чужой', url: 'https://ficbook.net/readfic/10', authors: ['Кто-то'], status: 'full' },
+  ]));
+  const r = run('check', file, '--reader', 'Тест4');
+  assert.deepEqual(r.fics.map((f) => f.title), ['Чужой']);
+  assert.deepEqual(r.dropped.by_settings[0].why, ['blocked author: плохой слог']);
+});

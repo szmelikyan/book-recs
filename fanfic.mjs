@@ -19,6 +19,7 @@
 //   node fanfic.mjs set ao3_user <login>                                                  the reader's AO3 account: fics with their kudos count as read
 //   node fanfic.mjs fandom add|remove "<fandom>"
 //   node fanfic.mjs author add|remove "<AO3 user>"                 authors the reader follows: their works join every scan
+//   node fanfic.mjs author block|unblock "<name>"                  authors whose works are never offered (any site)
 //   node fanfic.mjs tags exclude|require|prefer|allow|remove "<tag>" [--fandom "<fandom>"]
 //   node fanfic.mjs tags exclude "<tag>" --unless "<tag>,<tag>" [--fandom "<fandom>"]       not when the fic has one of these
 //   node fanfic.mjs scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require "a,b"] [--exclude "x,y"] [--text "<words>"]
@@ -74,7 +75,7 @@ const CROSSOVERS = ['include', 'exclude', 'only'];
 const RATINGS = ['General Audiences', 'Teen And Up Audiences', 'Mature', 'Explicit', 'Not Rated'];
 // Author.Today shows characters, not words: about 6.5 characters with spaces per Russian word.
 const CHARS_PER_WORD = 6.5;
-const USAGE = 'usage: node fanfic.mjs settings | set mode|ao3_user|originals|categories|relationships|with_gen|aliases|pages|min_words|max_words|ratings|status|crossovers|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user>\n'
+const USAGE = 'usage: node fanfic.mjs settings | set mode|ao3_user|originals|categories|relationships|with_gen|aliases|pages|min_words|max_words|ratings|status|crossovers|ao3_tag|at_tag <value> [--fandom <f>] | fandom add|remove <f> | author add|remove <AO3 user> | author block|unblock <name>\n'
   + '     | tags exclude|require|prefer|allow|remove "<tag>" [--fandom <f>] [--unless "<tag>,<tag>"]\n'
   + '     | scan ["<fandom or tag>" | --author <AO3 user>] [--originals] [--require a,b] [--exclude x,y] [--text "<words>"] [--ao3 <tag>] [--at <tag>] [--mode ru|ru+en]\n'
   + '            [--pages N] [--min-words N] [--max-words N] [--ratings a,b] [--status full|in_progress|any] [--crossovers include|exclude|only] [--full] [--site ao3|author.today]\n'
@@ -126,7 +127,8 @@ const verdict = (f) => (f.status === 'full' ? 'pass' : f.status === 'in_progress
  * and the reader's rejections; ranks preferred tags up.
  * `tagsFor`: fic → effective settings. Fics with `_server` were already filtered by AO3 for required tags.
  */
-function applyFilters(found, tagsFor, saved) {
+function applyFilters(found, tagsFor, saved, blockedAuthors = []) {
+  const blockedBy = (f) => (f.authors ?? []).find((a) => blockedAuthors.some((b) => norm(a) === norm(b)));
   const dropped = { abandoned: 0, saved: 0, by_settings: [], blocked: [] };
   // Saved: by link, or by title — a translation of a saved fic on another site has the same title.
   let fics = found.filter((f) => (f.status === 'abandoned' ? (dropped.abandoned++, false) : true))
@@ -135,7 +137,9 @@ function applyFilters(found, tagsFor, saved) {
     const t = tagsFor(f);
     return { ...f, ...matchTags(f, t), _with_gen: t.with_gen };
   }).filter((f) => {
+    const author = blockedBy(f);
     const why = [
+      ...(author ? [`blocked author: ${author}`] : []),
       ...f.excluded_by.map((t) => `excluded: ${t}`),
       ...(f._server ? [] : f.missing.map((t) => `missing required: ${t}`)),
       ...(f.category_ok === false ? [`category ${f.category}`] : []),
@@ -292,8 +296,15 @@ async function setCmd() {
 async function authorCmd() {
   const [, action, ...rest] = argv;
   const name = rest.join(' ').trim();
-  if (!['add', 'remove'].includes(action) || !name) fail(USAGE);
+  if (!['add', 'remove', 'block', 'unblock'].includes(action) || !name) fail(USAGE);
   const s = (await loadSettings()) ?? blank();
+  if (action === 'block' || action === 'unblock') {
+    s.blocked_authors = (s.blocked_authors ?? []).filter((a) => norm(a) !== norm(name));
+    if (action === 'block') s.blocked_authors.push(name);
+    if (!s.blocked_authors.length) delete s.blocked_authors;
+    await saveSettings(s);
+    return out({ reader: reader.name, blocked_authors: s.blocked_authors ?? [] });
+  }
   s.authors = (s.authors ?? []).filter((a) => a.toLowerCase() !== name.toLowerCase());
   if (action === 'add') s.authors.push(name);
   await saveSettings(s);
@@ -470,7 +481,7 @@ async function scanAuthor(name, { flags, langs, settings, saved, state }) {
   source.found = found.length;
   source.other_languages = found.length - inLang.length;
   const { fit, dropped_by_scan } = fitScan(inLang, sc);
-  const { fics, dropped } = applyFilters(fit, (f) => effectiveTags(settings, f.fandoms), saved);
+  const { fics, dropped } = applyFilters(fit, (f) => effectiveTags(settings, f.fandoms), saved, settings.blocked_authors);
   return { query: `author: ${name}`, sources: [source], fics: await dropKudosed(onlyNew(fics, dropped, complete, state, key), dropped, settings), dropped: { ...dropped, by_scan_settings: dropped_by_scan } };
 }
 
@@ -522,7 +533,7 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
   const seen = new Set();
   const unique = found.filter((f) => !seen.has(f.url) && seen.add(f.url));
   const { fit, dropped_by_scan } = fitScan(unique, sc);
-  const { fics, dropped } = applyFilters(fit, (f) => (f.site === 'ao3' ? effectiveTags(settings, [query, ao3?.tag, ...f.fandoms]) : tags), saved);
+  const { fics, dropped } = applyFilters(fit, (f) => (f.site === 'ao3' ? effectiveTags(settings, [query, ao3?.tag, ...f.fandoms]) : tags), saved, settings.blocked_authors);
   return {
     query: query ?? (originals ? 'originals' : atTag),
     settings_used: { ...tags, scan: { ...sc, pages: sc.pages ?? 1 }, text: text ?? null },
@@ -676,7 +687,7 @@ async function check() {
     if (!f.words) delete sc.min_words, delete sc.max_words;
     const { fit, dropped_by_scan } = fitScan([f], sc);
     dropped.by_scan_settings.push(...dropped_by_scan);
-    const r = applyFilters(fit, (x) => effectiveTags(settings, x.fandoms), saved);
+    const r = applyFilters(fit, (x) => effectiveTags(settings, x.fandoms), saved, settings.blocked_authors);
     dropped.abandoned += r.dropped.abandoned;
     dropped.saved += r.dropped.saved;
     dropped.by_settings.push(...r.dropped.by_settings);
@@ -769,7 +780,7 @@ async function similar() {
     return !['exclude', 'only'].includes(c) || isCrossover(f) !== (c === 'exclude');
   };
   const ranked = [...tally.values()].filter((t) => langs.includes(t.fic.lang) && crossOk(t.fic)).sort((a, b) => b.users - a.users || b.fic.kudos - a.fic.kudos);
-  const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms), savedSet(own));
+  const { fics, dropped } = applyFilters(ranked.map((t) => ({ ...t.fic, co_saved_by: t.users, via: [...t.via] })), (f) => effectiveTags(settings, f.fandoms), savedSet(own), settings.blocked_authors);
   fics.sort((a, b) => b.co_saved_by - a.co_saved_by); // stable: preferred tags break ties
   const top = (await dropKudosed(fics.slice(0, 60), dropped, settings)).slice(0, 40);
   out({ reader: reader.name, mode, seeds: seeds.length, readers_looked_at: usersSeen, fics: top, dropped, ...(errors.length ? { errors } : {}) });

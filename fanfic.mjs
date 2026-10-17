@@ -67,7 +67,7 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { get, reachable, useBridge } from './lib/http.mjs';
+import { get, reachable, useBridge, httpStats } from './lib/http.mjs';
 import { startBridge, browserLoop } from './lib/bridge.mjs';
 import { DATA, ROOT, loadConfig, out, fail, takeReader } from './lib/paths.mjs';
 import { norm, today } from './lib/store.mjs';
@@ -578,6 +578,7 @@ async function scanOne(query, { originals, ao3Opt, atOpt, require, exclude, text
 }
 
 async function scan() {
+  const started = new Date().toISOString();
   const opts = {
     originals: flag('--originals'),
     ao3Opt: option('--ao3'),
@@ -671,6 +672,7 @@ async function scan() {
     ...(settings ? {} : { onboarded: false }),
     ...(missingRequired(settings).length ? { missing_required: missingRequired(settings) } : {}),
     searches,
+    run: { started, finished: new Date().toISOString(), via: bridge ? 'browser' : 'script', http: httpStats },
     // Not read by scripts: offer these to the reader, then search them on the web (modes/fanfic.md).
     web_search_next: ['ficbook.net', ...(langs.includes('en') ? ['fanfiction.net'] : [])],
   });

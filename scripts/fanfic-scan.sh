@@ -12,4 +12,6 @@ for part in pairings gen authors; do
   echo "$(date '+%F %T') $part"
   $NODE fanfic.mjs scan --part $part --browser "$@" > $out/$day-$part.json 2> $out/$day-$part.log
   echo "$(date '+%F %T') $part done, exit $?"
+  # One line per part: when it ran and how often AO3 failed — to pick the best hour for the schedule.
+  $NODE -e 'try { const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).run; const a = r.http["archiveofourown.org"] ?? { requests: 0, failed: 0 }; console.log([r.started, r.finished, process.argv[2], r.via, a.requests, a.failed].join("\t")); } catch {}' $out/$day-$part.json $part >> $out/ao3-hours.tsv
 done

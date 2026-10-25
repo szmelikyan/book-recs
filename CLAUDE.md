@@ -47,6 +47,7 @@
 | `node googlebooks.mjs search "<название>" [--lang ru\|en]` | официальные издания (результаты не сохранять) |
 | `node ao3.mjs find "<название>"` | размер фандома; бери тег самой книги (`book_tag: true`) |
 | `node rulate.mjs collection <id\|url> [--import]` | коллекция Rulate, присланная читателем: сводка / запись в базу |
+| `node rulate.mjs team <bllate.org/team/N> [--exclude "<название>"] [--import]` | переводы команды на bllate.org (тот же движок, что Rulate); не начатые (0 глав) пропускаются |
 | `node db.mjs get <ключ или часть названия>` | что уже известно о книге |
 | `node db.mjs upsert '<json>'` | записать/дополнить книгу |
 | `node db.mjs add-translation <ключ> '<json>'` | записать перевод или издание |

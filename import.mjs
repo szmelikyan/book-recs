@@ -85,10 +85,13 @@ async function profile() {
   if (sources.length) summary.sources = sources.map((f) => path.relative(process.cwd(), path.join(READER, 'sources', f)));
   // notes.md: what the agent learned in earlier sessions (likes, dislikes, already read).
   if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
+  // taste.md: conclusions about taste the reader confirmed after feedback — read before every pick.
+  summary.taste_file = path.relative(process.cwd(), path.join(READER, 'taste.md'));
+  if (all.includes('taste.md')) summary.taste = await readFile(path.join(READER, 'taste.md'), 'utf8');
   for (const f of files) {
     const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
     if (f === 'rejected.json') {
-      const why = { read: 'прочитано', not_interested: 'не хочет', queued: 'уже в списке на прочтение' };
+      const why = { read: 'прочитано', dropped: 'бросил(а)', reading: 'читает сейчас', not_interested: 'не хочет', queued: 'уже в списке на прочтение' };
       summary.rejected = d.books.map((r) => `${r.title} — ${why[r.reason] ?? r.reason}${r.note ? `: ${r.note}` : ''}`);
     } else if (d.source === 'goodreads') {
       const read = d.books.filter((b) => b.shelf === 'read');

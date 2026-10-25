@@ -62,3 +62,11 @@ test('a queued book is blocked as already on the reading list', () => {
   const r = run('reader.mjs', 'filter', 'Благословение небожителей');
   assert.equal(r.blocked[0].blocked, 'уже в списке на прочтение');
 });
+
+test('waiting lists queued and being-read books; a dropped one leaves the list but stays blocked', () => {
+  run('reader.mjs', 'reject', 'Поюнь', '--reason', 'reading');
+  assert.deepEqual(run('reader.mjs', 'waiting').books.map((b) => [b.key, b.status]).sort(), [['po-yun', 'читает сейчас'], ['tgcf', 'уже в списке на прочтение']]);
+  run('reader.mjs', 'reject', 'Поюнь', '--reason', 'dropped', '--note', 'скучно');
+  assert.deepEqual(run('reader.mjs', 'waiting').books.map((b) => b.key), ['tgcf']);
+  assert.equal(run('reader.mjs', 'filter', 'Поюнь').blocked[0].blocked, 'бросил(а): скучно');
+});

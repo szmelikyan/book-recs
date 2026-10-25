@@ -2,9 +2,10 @@
 // Books a reader has turned down, and the filter every recommendation goes through.
 // All commands take --reader <name> (default: the computer's owner).
 //
-//   node reader.mjs reject "<title | key>" --reason read|not_interested|queued [--note "<why>"]
+//   node reader.mjs reject "<title | key>" --reason read|dropped|reading|not_interested|queued [--note "<why>"]
 //   node reader.mjs unreject "<title | key>"
 //   node reader.mjs rejected                          the list
+//   node reader.mjs waiting                           queued and being read: ask the reader how they went
 //   node reader.mjs filter "<title | key>" ...        which candidates must not be offered, and why
 //
 // The filter blocks: rejected books, and books read or being read according to imports
@@ -24,7 +25,7 @@ const reason = option('--reason');
 const note = option('--note');
 const [cmd, ...rest] = argv;
 const FILE = path.join(reader.dir, 'rejected.json');
-const REASONS = { read: 'прочитано', not_interested: 'не хочет читать', queued: 'уже в списке на прочтение' };
+const REASONS = { read: 'прочитано', dropped: 'бросил(а)', reading: 'читает сейчас', not_interested: 'не хочет читать', queued: 'уже в списке на прочтение' };
 
 async function readJson(file, fallback) {
   try {
@@ -94,6 +95,16 @@ switch (cmd) {
     out({ reader: reader.name, books: rejected.books.map(({ key, title, reason: r, note: n, date }) => ({ key, title, reason: REASONS[r], note: n, date })) });
     break;
 
+  case 'waiting':
+    out({
+      reader: reader.name,
+      books: rejected.books
+        .filter((r) => r.reason === 'queued' || r.reason === 'reading')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(({ key, title, reason: r, note: n, date }) => ({ key, title, status: REASONS[r], note: n, since: date })),
+    });
+    break;
+
   case 'filter': {
     if (!rest.length) fail('give candidate titles or keys');
     const blocked = await blockedTitles(rejected);
@@ -109,5 +120,5 @@ switch (cmd) {
   }
 
   default:
-    fail('usage: node reader.mjs [--reader <name>] reject <title> --reason read|not_interested|queued [--note <why>] | unreject <title> | rejected | filter <title> ...');
+    fail('usage: node reader.mjs [--reader <name>] reject <title> --reason read|dropped|reading|not_interested|queued [--note <why>] | unreject <title> | rejected | waiting | filter <title> ...');
 }

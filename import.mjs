@@ -6,7 +6,7 @@
 //   node import.mjs goodreads <goodreads_library_export.csv>
 //   node import.mjs telegram <result.json> [--me "<имя в Telegram>"]   export of the reader's own channel,
 //                                              or of its discussion group (posts + the reader's comments)
-//   node import.mjs profile                    summary of everything imported, for the agent
+//   node import.mjs profile [--compact]        full summary, or paths without personal text
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DATA, out, fail, takeReader } from './lib/paths.mjs';
@@ -75,7 +75,7 @@ async function telegram(file, me) {
   return { kind, channel: name, posts: posts.length, own_comments: comments, other_comments_dropped: dropped_comments, saved };
 }
 
-async function profile() {
+async function profile(compact = false) {
   const all = await readdir(READER).catch(() => []);
   const files = all.filter((f) => f.endsWith('.json'));
   const summary = { reader: readerName, dir: path.relative(process.cwd(), READER), notes_file: path.relative(process.cwd(), path.join(READER, 'notes.md')), files };
@@ -84,10 +84,15 @@ async function profile() {
   const sources = await readdir(path.join(READER, 'sources')).catch(() => []);
   if (sources.length) summary.sources = sources.map((f) => path.relative(process.cwd(), path.join(READER, 'sources', f)));
   // notes.md: what the agent learned in earlier sessions (likes, dislikes, already read).
-  if (all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
+  if (!compact && all.includes('notes.md')) summary.notes = await readFile(path.join(READER, 'notes.md'), 'utf8');
   // taste.md: conclusions about taste the reader confirmed after feedback — read before every pick.
   summary.taste_file = path.relative(process.cwd(), path.join(READER, 'taste.md'));
-  if (all.includes('taste.md')) summary.taste = await readFile(path.join(READER, 'taste.md'), 'utf8');
+  if (!compact && all.includes('taste.md')) summary.taste = await readFile(path.join(READER, 'taste.md'), 'utf8');
+  if (compact) {
+    summary.notes_file = path.relative(process.cwd(), path.join(READER, 'notes.md'));
+    summary.sources_count = sources.length;
+    return summary;
+  }
   for (const f of files) {
     const d = JSON.parse(await readFile(path.join(READER, f), 'utf8'));
     if (f === 'rejected.json') {
@@ -124,6 +129,6 @@ switch (cmd) {
   case 'readers': out(['default', ...(await readdir(path.join(DATA, 'readers')).catch(() => []))]); break;
   case 'goodreads': out(await goodreads(arg ?? fail('give the CSV path'))); break;
   case 'telegram': out(await telegram(arg ?? fail('give the result.json path'), me)); break;
-  case 'profile': out(await profile()); break;
+  case 'profile': out(await profile(args.includes('--compact'))); break;
   default: fail('usage: node import.mjs [--reader <name>] readers | goodreads <csv> | telegram <result.json> | profile');
 }

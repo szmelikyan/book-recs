@@ -6,6 +6,7 @@
 //   node db.mjs upsert '<book json, optional "key">'   merge fields into a book (creates it if new)
 //   node db.mjs add-translation <key> '<translation json>'
 //   node db.mjs check <key> [ru | ru+en]                verdict for the reader's mode
+//   node db.mjs check-many <ru|ru+en> <key> ...    batch of the same verdicts
 //   node db.mjs audit                                   books with missing facts or stale checks
 //
 // JSON arguments may also be given as @path/to/file.json.
@@ -55,6 +56,16 @@ switch (cmd) {
     break;
   }
 
+  case 'check-many': {
+    const [mode, ...keys] = args;
+    if (!(mode in MODES) || !keys.length) fail('usage: node db.mjs check-many <ru|ru+en> <key> ...');
+    out(keys.map((key) => {
+      const book = db.books[key];
+      return book ? { key, mode, ...check(book, mode) } : { key, error: 'not found' };
+    }));
+    break;
+  }
+
   case 'check': {
     const [key, modeArg] = args;
     const book = db.books[key];
@@ -84,5 +95,5 @@ switch (cmd) {
   }
 
   default:
-    fail('usage: node db.mjs list | get <query> | upsert <json> | add-translation <key> <json> | check <key> [ru|ru+en] | audit');
+    fail('usage: node db.mjs list | get <query> | upsert <json> | add-translation <key> <json> | check <key> [ru|ru+en] | check-many <ru|ru+en> <key> ... | audit');
 }

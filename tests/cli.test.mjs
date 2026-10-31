@@ -49,3 +49,23 @@ test('audit lists books with missing facts', () => {
   const a = run('db.mjs', 'audit');
   assert.ok(a.report.find((r) => r.key === 'x').issues.includes('needs lgbt'));
 });
+
+// A batch must preserve the single-book verdict and handle missing keys explicitly.
+test('check-many agrees with check and reports absent books', () => {
+  const results = run('db.mjs', 'check-many', 'ru', 'tgcf', 'missing-key');
+  assert.deepEqual(results[0], run('db.mjs', 'check', 'tgcf', 'ru'));
+  assert.equal(results[1].error, 'not found');
+});
+
+test('compact profile returns source paths without personal text or library lists', () => {
+  const full = run('import.mjs', 'profile');
+  const compact = run('import.mjs', 'profile', '--compact');
+  assert.equal(compact.dir, full.dir);
+  assert.equal(compact.taste_file, full.taste_file);
+  assert.equal(compact.notes_file, full.notes_file);
+  assert.equal('notes' in compact, false);
+  assert.equal('goodreads' in compact, false);
+  const named = run('import.mjs', 'profile', '--compact', '--reader', 'Тест');
+  assert.equal(named.reader, 'тест');
+  assert.notEqual(named.dir, compact.dir);
+});
